@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 190" preserveAspectRatio="xMidYMid slice">
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc3ea"/><stop offset="1" stop-color="#d6effa"/></linearGradient></defs>
+<rect width="400" height="190" fill="url(#s)"/><rect y="150" width="400" height="40" fill="#6fb05a"/>
+<path d="M0 6 Q200 26 400 6" stroke="#5a3b22" stroke-width="1.5" fill="none"/>
+<g><path d="M14 9 L34 10 L24 26Z" fill="#c0392b"/><path d="M54 12 L74 13 L64 29Z" fill="#f1c40f"/><path d="M94 14 L114 15 L104 31Z" fill="#1f5fa8"/><path d="M134 15 L154 16 L144 32Z" fill="#27ae60"/><path d="M246 16 L266 15 L256 32Z" fill="#c0392b"/><path d="M286 15 L306 14 L296 31Z" fill="#f1c40f"/><path d="M326 13 L346 12 L336 29Z" fill="#1f5fa8"/><path d="M366 10 L386 9 L376 26Z" fill="#27ae60"/></g>
+<ellipse cx="200" cy="160" rx="70" ry="10" fill="#c89a62"/><rect x="130" y="160" width="140" height="18" fill="#6b4a30"/>
+<g fill="#e3b778"><circle cx="200" cy="62" r="24"/><circle cx="180" cy="42" r="10"/><circle cx="220" cy="42" r="10"/><ellipse cx="200" cy="118" rx="40" ry="42"/><ellipse cx="180" cy="157" rx="17" ry="8"/><ellipse cx="220" cy="157" rx="17" ry="8"/></g>
+<g fill="#5a3b22"><circle cx="191" cy="58" r="3"/><circle cx="209" cy="58" r="3"/><ellipse cx="200" cy="70" rx="6" ry="4"/></g>
+<path d="M175 100 Q200 120 225 100" stroke="#c89a62" stroke-width="3" fill="none"/>
+<g transform="translate(272 70) rotate(-35)"><rect x="-6" y="0" width="12" height="52" rx="6" fill="#9aa3a9" stroke="#2b2b2b" stroke-width="2" stroke-dasharray="3 3"/><rect x="-15" y="50" width="30" height="24" rx="5" fill="#f07c1e"/><rect x="-10" y="74" width="20" height="6" fill="#2b2117"/></g>
+<g fill="#e3b778"><rect x="250" y="60" width="4" height="4"/><rect x="262" y="48" width="3" height="3"/><rect x="244" y="44" width="3" height="3"/><rect x="256" y="34" width="4" height="4"/><rect x="238" y="56" width="3" height="3"/></g>
+<g transform="translate(330 96)"><path d="M-10 18 L-16 52 L-4 44 L0 54 L4 22Z" fill="#1f5fa8"/><path d="M10 18 L16 52 L4 44 L0 54 L-4 22Z" fill="#1f5fa8"/><circle r="22" fill="#1f5fa8"/><circle r="16" fill="#fff" opacity=".9"/><circle r="14" fill="#1f5fa8"/><text y="5" text-anchor="middle" font-family="Georgia,serif" font-weight="900" font-size="13" fill="#fff">1st</text></g>
+</svg>

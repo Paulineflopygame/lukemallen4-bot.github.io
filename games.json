@@ -82,5 +82,17 @@
     "titleColor": "#3f706b",
     "titleFont": "Chewy",
     "button": "#3f706b"
+  },
+  {
+    "id": "bear-necessities",
+    "title": "Bear Necessities",
+    "href": "/bear-necessities/",
+    "art": "art/bear-necessities.svg",
+    "blurb": "Chainsaw carving at the county fair. Rough out a bear, an eagle, a WELCOME sign, a life-size Phoebe and Karen's custom order, then face the judges.",
+    "bg": "#e3b778",
+    "ink": "#2b2117",
+    "titleColor": "#5a3b22",
+    "titleFont": "Alfa Slab One",
+    "button": "#f07c1e"
   }
 ]
