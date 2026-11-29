@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Can Toss</title>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: early-morning route humor, hi-vis and diesel
+   IDEA: a side-loader garbage truck working one endless street
+   PICTURE: the street scene itself is the game, truck arm over the curb
+   COLOUR and TYPE: asphalt, truck green, hi-vis yellow, safety orange; Bungee + Nunito
+   LAYOUT: title, HUD, street, how-to; intro and shift report as overlays */
+:root{color-scheme:light dark;--bg:light-dark(#e9ecef,#16191c);--ink:light-dark(#1b1f23,#eef1f3);--panel:light-dark(#fff,#23282d);--soft:light-dark(#5b646c,#a5afb7);--hv:#ffd400;--or:#ff7a00;--gr:#2e7d4f;--red:#e0342f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:560px;margin:0 auto;padding:16px 12px 36px}
+h1,h2,.big{font-family:Bungee,Nunito,sans-serif;font-weight:400;line-height:1.05;margin:0}
+h1{font-size:clamp(36px,11vw,50px);text-align:center;color:var(--hv);text-shadow:3px 3px 0 var(--gr),5px 5px 0 #0004}
+.sub{text-align:center;color:var(--soft);font-weight:700;margin:4px 0 12px}
+.hud{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.hud div{background:var(--panel);border-radius:14px;padding:6px 8px;text-align:center}
+.hud b{display:block;font:22px Bungee,sans-serif;white-space:nowrap}
+.hud span{font-size:13px;color:var(--soft);font-weight:700}
+.pips{display:flex;gap:6px;justify-content:center;padding:6px 0 3px}
+.pips i{width:16px;height:16px;border-radius:50%;border:3px solid var(--red)}
+.pips i.on{background:var(--red)}
+.arena{position:relative;height:min(68vh,560px);min-height:380px;border-radius:20px;overflow:hidden;border:6px solid #2b3034;background:#87c7ef;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+.arena canvas{position:absolute;inset:0;width:100%;height:100%}
+.toast{position:absolute;left:10px;right:10px;top:10px;background:#1b1f23e6;color:#fff;border-radius:12px;padding:8px 12px;font-weight:800;font-size:15px;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
+.toast.on{opacity:1}.toast.hot{background:#b3261ee8}
+.ov{position:absolute;inset:0;display:none;place-items:center;background:#1b1f23b3;padding:14px;overflow:auto;cursor:default}
+.ov.on{display:grid}
+.card{background:var(--panel);color:var(--ink);border-radius:20px;padding:20px;max-width:380px;width:100%;border:5px solid var(--hv);text-align:center}
+.card h2{font-size:30px;color:var(--gr)}
+.card p{margin:8px 0}
+.btn{font:16px Bungee,sans-serif;min-height:48px;padding:10px 20px;border-radius:14px;border:0;background:var(--or);color:#1b1f23;cursor:pointer;box-shadow:0 4px 0 #b35500;margin-top:8px}
+.btn:focus-visible{outline:3px solid var(--gr);outline-offset:3px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.stats div{background:var(--bg);border-radius:12px;padding:6px}
+.stats b{display:block;font:20px Bungee,sans-serif}
+.stats span{font-size:13px;color:var(--soft);font-weight:700}
+.log{text-align:left;font-size:14px;margin:8px 0;padding-left:20px;color:var(--soft)}
+.verdict{font-weight:800;background:var(--hv);color:#1b1f23;border-radius:12px;padding:10px;margin:10px 0}
+.how{font-size:15px;color:var(--soft);text-align:center;margin:10px 4px 0}
+.back{display:block;text-align:center;margin-top:10px;color:var(--gr);font-weight:800}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>Can Toss</h1>
+  <p class="sub">Curbside Crew · Route 7 · 5:30 AM · Coffee: lukewarm</p>
+  <div class="hud">
+    <div><b id="hScore">0</b><span>Score</span></div>
+    <div><b id="hCombo">×1</b><span>Combo</span></div>
+    <div><div class="pips" id="hPips"><i></i><i></i><i></i></div><span>Complaints</span></div>
+  </div>
+  <div class="arena" id="arena">
+    <canvas id="cv"></canvas>
+    <div class="toast" id="toast" aria-live="polite"></div>
+    <div class="ov on" id="intro"><div class="card">
+      <h2>Monday. Again.</h2>
+      <p>Tap anywhere when a can is inside the yellow box. Dead center scores double.</p>
+      <p>Don't grab the dog, the mailbox, or the couch. Miss a can, or fling one into Karen's yard, and dispatch gets a call. Three calls and the supervisor wants "a quick word."</p>
+      <button class="btn" id="go">Start the route</button>
+    </div></div>
+    <div class="ov" id="over"><div class="card">
+      <h2>Shift Report</h2>
+      <div class="stats" id="stats"></div>
+      <div class="verdict" id="verdict"></div>
+      <ol class="log" id="log"></ol>
+      <button class="btn" id="again">Run it again</button>
+    </div></div>
+  </div>
+  <p class="how">The truck speeds up as the route goes on. Clean grabs in a row build your combo.</p>
+  <a class="back" href="/">← Back to Dad's Arcade</a>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d'),arena=$('arena');
+let W=0,H=0;
+function size(){const r=devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=W*r;cv.height=H*r;ctx.setTransform(r,0,0,r,0,0)}
+const ro=new ResizeObserver(size);ro.observe(cv);
+
+const TYPES={
+ can:{wt:60,pts:10},
+ over:{wt:15,pts:15},
+ robe:{wt:7,pts:30},
+ dog:{wt:8,bad:'You tried to grab the dog. The dog is fine. The dog hates you even more now.',e:'🐕',s:1.3},
+ mail:{wt:5,bad:'You grabbed a mailbox. That\'s a federal thing, probably.',e:'📫',s:1.3},
+ couch:{wt:5,bad:'The couch is a bulk pickup, buddy. Not on today\'s schedule.',e:'🛋️',s:1.8}
+};
+const PERFECT=['Perfect grab!','Smooth like hydraulic fluid.','Textbook. Frame it.','Chef\'s kiss. Smells awful, though.','Dead center. The raccoons are taking notes.'];
+const GOOD=['Got it.','In the hopper.','Clean.','Another one bites the truck.'];
+const FLING=['Clipped it. Trash all over Karen\'s lawn. Karen: "I\'m calling the town!"','You flung it into a hedge. The HOA has been notified.','The can rolled into the street. A man in a bathrobe watches silently.','Lid hit a parked Prius. The Prius will remember this.','Diapers. On the lawn. In the wind. Dispatch is calling.'];
+const MISS=['Missed pickup. Karen is already on the phone with dispatch.','You drove past a can. It looked so sad.','Missed one. Somewhere, a dispatcher sighs into their coffee.','Skipped a can. The homeowner chased the truck in slippers for half a block.'];
+const OVER='Pizza box launched out of the lid. A raccoon applauds.';
+const ROBE='Bathrobe guy made it! He gives you a thumbs up and shows a little too much leg.';
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+
+const hapL=document.createElement('label'),hapI=document.createElement('input');hapI.type='checkbox';hapI.setAttribute('switch','');hapL.append(hapI);hapL.style.cssText='position:fixed;left:-9999px;opacity:0;pointer-events:none';hapL.setAttribute('aria-hidden','true');document.body.append(hapL);
+function haptic(pat){try{if(navigator.vibrate&&navigator.vibrate(pat))return}catch(e){}const n=Array.isArray(pat)?Math.ceil(pat.length/2):1;for(let i=0;i<n;i++)setTimeout(()=>{try{hapL.click()}catch(e){}},i*90)}
+let AC=null;
+function audio(){try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}}
+function tone(f,d,type,v,when=0,f2){if(!AC)return;try{const o=AC.createOscillator(),g=AC.createGain(),s=AC.currentTime+when;o.type=type;o.frequency.setValueAtTime(f,s);if(f2)o.frequency.exponentialRampToValueAtTime(f2,s+d);g.gain.setValueAtTime(v,s);g.gain.exponentialRampToValueAtTime(.001,s+d);o.connect(g).connect(AC.destination);o.start(s);o.stop(s+d)}catch(e){}}
+const sWhir=()=>tone(110,.28,'sawtooth',.07,0,240),sThunk=()=>{tone(70,.25,'square',.2);tone(45,.35,'sine',.3)},sRing=()=>{for(let i=0;i<3;i++){tone(880,.09,'triangle',.18,i*.22);tone(660,.09,'triangle',.18,i*.22+.1)}},sBark=()=>{tone(320,.08,'square',.2);tone(280,.1,'square',.2,.14)},sDing=()=>{tone(880,.1,'triangle',.2);tone(1320,.2,'triangle',.2,.08)};
+
+let G,last=0,toastT=0;
+const L=()=>{const cw=Math.max(26,Math.min(48,W*.085));return{cw,ch:cw*1.35,zx:W*.72,base:H*.8,road:H*.36,tb:H*.62,curb:H*.65,lawn:H*.86,piv:{x:W*.6,y:H*.55},hop:{x:W*.47,y:H*.3},rest:{x:W*.65,y:H*.6}}};
+const lerp=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t}),ease=t=>t<.5?2*t*t:1-(-2*t+2)**2/2;
+const HOUSES=['#e9a07a','#a8c6e8','#f2d27c','#b7d7a8','#d9b3e0','#f0b8b8'];
+
+function reset(){G={on:false,t:0,score:0,combo:0,best:0,dumped:0,perfects:0,missed:0,comp:[],items:[],fly:[],bits:[],arm:{s:'idle',t0:0},next:.8,scroll:0,ending:0};hud()}
+function hud(){$('hScore').textContent=G.score.toLocaleString();$('hCombo').textContent='×'+mult();[...$('hPips').children].forEach((p,i)=>p.classList.toggle('on',i<G.comp.length))}
+const mult=()=>1+Math.floor(G.combo/5);
+function toast(s,hot){const t=$('toast');t.textContent=s;t.classList.toggle('hot',!!hot);t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),hot?2600:900)}
+function complain(s){G.comp.push(s);G.combo=0;toast(s,true);sRing();haptic([90,50,90,50,220]);hud();if(G.comp.length>=3&&!G.ending)G.ending=performance.now()+1400}
+function spawn(){let tot=0;const pool=Object.entries(TYPES).filter(([k,v])=>!(v.bad&&G.t<8));for(const[,v]of pool)tot+=v.wt;let r=Math.random()*tot,type='can';for(const[k,v]of pool){if((r-=v.wt)<0){type=k;break}}
+  G.items.push({x:W+60,type,res:false,ph:Math.random()*6})}
+function fling(it,cx,cy){G.fly.push({it,x:cx,y:cy,vx:W*(.3+Math.random()*.5),vy:-H*(.9+Math.random()*.4),r:0,vr:8+Math.random()*8})}
+
+function tap(){if(!G.on)return;audio();if(G.arm.s!=='idle')return;const g=L(),now=performance.now();
+  let best=null,bd=1e9;for(const it of G.items){if(it.res)continue;const d=Math.abs(it.x-g.zx);if(d<bd){bd=d;best=it}}
+  G.arm={s:'reach',t0:now,grab:null};sWhir();
+  if(!best||bd>g.cw*1.15){toast('Whiff!');G.combo=0;hud();return}
+  const T=TYPES[best.type];best.res=true;G.items.splice(G.items.indexOf(best),1);
+  if(T.bad){if(best.type==='dog')sBark();fling(best,best.x,g.base-g.ch/2);complain(T.bad);return}
+  if(bd<=g.cw*.75){G.arm.grab=best;G.arm.perfect=bd<=g.cw*.3;haptic(15)}
+  else{fling(best,best.x,g.base-g.ch/2);complain(pick(FLING))}}
+arena.addEventListener('pointerdown',e=>{if(e.target.closest('.ov'))return;e.preventDefault();tap()});
+addEventListener('keydown',e=>{if(e.code==='Space'&&G.on){e.preventDefault();tap()}});
+
+function claw(now){const g=L(),a=G.arm,e=now-a.t0,down={x:g.zx,y:g.base-g.ch-4};
+  if(a.s==='reach')return lerp(g.rest,down,ease(Math.min(1,e/110)));
+  if(a.s==='lift')return lerp(down,g.hop,ease(Math.min(1,e/420)));
+  if(a.s==='ret')return lerp(a.from,g.rest,ease(Math.min(1,e/220)));
+  return g.rest}
+function armStep(now){const a=G.arm,e=now-a.t0,g=L();
+  if(a.s==='reach'&&e>=110){if(a.grab){a.s='lift';a.t0=now}else{a.s='ret';a.t0=now;a.from={x:g.zx,y:g.base-g.ch-4}}}
+  else if(a.s==='lift'&&e>=420){dump(a.grab,a.perfect);a.s='ret';a.t0=now;a.from=g.hop;a.grab=null}
+  else if(a.s==='ret'&&e>=220)a.s='idle'}
+function dump(it,perfect){const T=TYPES[it.type],g=L();G.combo++;G.best=Math.max(G.best,G.combo);G.dumped++;if(perfect)G.perfects++;
+  const pts=T.pts*(perfect?2:1)*mult();G.score+=pts;sThunk();if(perfect)sDing();haptic([40,60,40]);
+  const cols=['#7a5230','#d9d9d9','#4c9a5b','#e7c35a','#c0392b'];for(let i=0;i<(it.type==='over'?26:10);i++)G.bits.push({x:g.hop.x,y:g.hop.y,vx:(Math.random()-.5)*W*.5,vy:-Math.random()*H*.6,c:pick(cols),life:1});
+  toast(`+${pts} · `+(it.type==='over'?OVER:it.type==='robe'?ROBE:perfect?pick(PERFECT):pick(GOOD)));hud()}
+
+function update(dt,now){
+  G.t+=dt;const g=L(),speed=W*(.3+Math.min(.42,G.t*.006));G.scroll+=speed*dt*.45;
+  if(G.on){G.next-=dt;if(G.next<=0){spawn();G.next=Math.max(.78,1.5-G.t*.011)+Math.random()*.45}}
+  for(const it of G.items){it.x-=speed*dt;if(!it.res&&it.x<g.zx-g.cw*1.2){it.res=true;if(!TYPES[it.type].bad&&G.on){G.missed++;complain(pick(MISS))}}}
+  G.items=G.items.filter(it=>it.x>-120);
+  for(const f of G.fly){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vy+=H*2.4*dt;f.r+=f.vr*dt}G.fly=G.fly.filter(f=>f.y<H+80);
+  for(const b of G.bits){b.x+=b.vx*dt;b.y+=b.vy*dt;b.vy+=H*2*dt;b.life-=dt*.8}G.bits=G.bits.filter(b=>b.life>0);
+  armStep(now);
+  if(G.ending&&now>G.ending&&G.arm.s==='idle')end()}
+
+function drawItem(it,cx,cy,rot,now){const g=L(),T=TYPES[it.type];ctx.save();ctx.translate(cx,cy);ctx.rotate(rot||0);
+  if(T.bad){ctx.font=`${g.cw*T.s}px serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(T.e,0,g.ch*.5-g.cw*T.s*.5);ctx.restore();return}
+  const w=g.cw,h=g.ch;
+  ctx.fillStyle='#1d2b23';ctx.beginPath();ctx.arc(-w*.3,h/2,w*.14,0,7);ctx.fill();
+  ctx.fillStyle='#2f6f4f';ctx.beginPath();ctx.roundRect(-w/2,-h/2+w*.12,w,h-w*.12,[2,2,6,6]);ctx.fill();
+  ctx.fillStyle='#ffffff30';ctx.fillRect(-w*.32,-h/2+w*.25,w*.12,h*.6);
+  if(it.type==='over'){ctx.save();ctx.translate(0,-h/2);ctx.rotate(-.35);ctx.fillStyle='#c79a5b';ctx.fillRect(-w*.55,-w*.32,w*1.1,w*.28);ctx.restore();ctx.fillStyle='#e6e6e6';ctx.fillRect(-w*.2,-h/2-w*.2,w*.25,w*.2)}
+  ctx.fillStyle='#234f39';ctx.save();ctx.translate(-w*.55,-h/2+w*.12);ctx.rotate(it.type==='over'?-.45:0);ctx.fillRect(0,-w*.14,w*1.1,w*.16);ctx.restore();
+  ctx.restore();
+  if(it.type==='robe'&&!rot){ctx.font=`${g.cw*1.1}px serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('🏃',cx+g.cw*.95,cy+Math.sin(now/90+it.ph)*3)}}
+
+function draw(now){const g=L();ctx.clearRect(0,0,W,H);
+  const sky=ctx.createLinearGradient(0,0,0,g.road);sky.addColorStop(0,'#f7b267');sky.addColorStop(1,'#bfe3f5');ctx.fillStyle=sky;ctx.fillRect(0,0,W,g.road);
+  ctx.fillStyle='#fff6';ctx.beginPath();ctx.arc(W*.85,H*.09,H*.045,0,7);ctx.fill();
+  const hw=Math.max(120,W*.42),off=G.scroll%hw,i0=Math.floor(G.scroll/hw);
+  for(let i=-1;i<W/hw+2;i++){const x=i*hw-off,k=((i+i0)%HOUSES.length+HOUSES.length)%HOUSES.length,bw=hw*.7,bh=g.road*.42,by=g.road-bh;
+    ctx.fillStyle=HOUSES[k];ctx.fillRect(x+hw*.1,by,bw,bh);ctx.fillStyle='#6b4a3a';ctx.beginPath();ctx.moveTo(x+hw*.05,by);ctx.lineTo(x+hw*.45,by-bh*.6);ctx.lineTo(x+hw*.85,by);ctx.fill();
+    ctx.fillStyle='#fff3c4';ctx.fillRect(x+hw*.2,by+bh*.25,bw*.2,bh*.25);ctx.fillRect(x+hw*.55,by+bh*.25,bw*.2,bh*.25);ctx.fillStyle='#5a3d2b';ctx.fillRect(x+hw*.4,by+bh*.45,bw*.16,bh*.55)}
+  ctx.fillStyle='#4a4f54';ctx.fillRect(0,g.road,W,g.curb-g.road);
+  ctx.strokeStyle='#ffd400';ctx.lineWidth=4;ctx.setLineDash([24,18]);ctx.lineDashOffset=G.scroll*2.2;ctx.beginPath();ctx.moveTo(0,g.road+(g.tb-g.road)*.2);ctx.lineTo(W,g.road+(g.tb-g.road)*.2);ctx.stroke();ctx.setLineDash([]);
+  const x0=W*.04,x1=W*.6,tt=H*.4,cab=W*.17;
+  ctx.fillStyle='#2e7d4f';ctx.beginPath();ctx.roundRect(cab,tt,x1-cab,g.tb-tt-8,8);ctx.fill();
+  ctx.fillStyle='#ffffff';ctx.fillRect(cab+8,tt+(g.tb-tt)*.35,x1-cab-16,(g.tb-tt)*.18);
+  ctx.fillStyle='#2e7d4f';ctx.font=`${Math.max(11,(g.tb-tt)*.14)}px Bungee,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('CURBSIDE CREW',(cab+x1)/2,tt+(g.tb-tt)*.44);
+  ctx.fillStyle='#1f5c39';ctx.fillRect(x1-W*.17,tt-6,W*.15,10);
+  ctx.fillStyle='#f2f2f2';ctx.beginPath();ctx.roundRect(x0,tt+(g.tb-tt)*.15,cab-x0+4,(g.tb-tt)*.85-8,[14,4,4,8]);ctx.fill();
+  ctx.fillStyle='#8fd0f0';ctx.beginPath();ctx.roundRect(x0+6,tt+(g.tb-tt)*.22,(cab-x0)*.55,(g.tb-tt)*.3,6);ctx.fill();
+  ctx.fillStyle='#ff7a00';ctx.fillRect(x0+(cab-x0)*.3,tt+(g.tb-tt)*.08,(cab-x0)*.3,6);
+  for(const wx of [W*.11,W*.4,W*.52]){ctx.fillStyle='#1b1f23';ctx.beginPath();ctx.arc(wx,g.tb-6,(g.tb-tt)*.17,0,7);ctx.fill();ctx.fillStyle='#9aa3a9';ctx.beginPath();ctx.arc(wx,g.tb-6,(g.tb-tt)*.07,0,7);ctx.fill()}
+  ctx.fillStyle='#c9ced2';ctx.fillRect(0,g.curb,W,g.lawn-g.curb);ctx.fillStyle='#9ea5ab';ctx.fillRect(0,g.curb,W,5);
+  ctx.fillStyle='#6db35a';ctx.fillRect(0,g.lawn,W,H-g.lawn);
+  const zw=g.cw*.75;ctx.strokeStyle='#ffd400';ctx.lineWidth=3;ctx.setLineDash([8,6]);ctx.strokeRect(g.zx-zw-g.cw/2,g.base-g.ch-10,zw*2+g.cw,g.ch+16);ctx.setLineDash([]);
+  ctx.fillStyle='#ffd40055';ctx.fillRect(g.zx-g.cw*.3-g.cw/2,g.base-g.ch-10,g.cw*.6+g.cw,g.ch+16);
+  for(const it of G.items)drawItem(it,it.x,g.base-g.ch/2,0,now);
+  const c=claw(now);ctx.strokeStyle='#5d666d';ctx.lineCap='round';ctx.lineWidth=g.cw*.32;ctx.beginPath();ctx.moveTo(g.piv.x,g.piv.y);ctx.lineTo(c.x,c.y);ctx.stroke();
+  ctx.fillStyle='#3a4146';ctx.beginPath();ctx.arc(g.piv.x,g.piv.y,g.cw*.25,0,7);ctx.fill();
+  if(G.arm.grab){const e=Math.min(1,(now-G.arm.t0)/420),rot=G.arm.s==='lift'?-2.3*ease(e):0;drawItem(G.arm.grab,c.x,c.y+g.ch/2,rot,now)}
+  ctx.strokeStyle='#ff7a00';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(c.x-g.cw*.62,c.y+g.ch*.55);ctx.lineTo(c.x-g.cw*.62,c.y);ctx.lineTo(c.x+g.cw*.62,c.y);ctx.lineTo(c.x+g.cw*.62,c.y+g.ch*.55);ctx.stroke();
+  for(const f of G.fly)drawItem(f.it,f.x,f.y,f.r,now);
+  for(const b of G.bits){ctx.globalAlpha=Math.max(0,b.life);ctx.fillStyle=b.c;ctx.fillRect(b.x,b.y,6,6)}ctx.globalAlpha=1}
+
+function loop(now){const dt=Math.min(.05,(now-(last||now))/1000);last=now;if(W)update(dt,now),draw(now);requestAnimationFrame(loop)}
+
+function start(){audio();reset();G.on=true;$('intro').classList.remove('on');$('over').classList.remove('on')}
+function end(){G.on=false;G.ending=0;
+  $('stats').innerHTML=[[G.score.toLocaleString(),'Score'],[G.dumped,'Cans dumped'],[G.perfects,'Perfect grabs'],[G.best,'Best streak']].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
+  $('verdict').textContent=G.score<200?'Rookie. Even the raccoons are unimpressed.':G.score<600?'Solid route. Dispatch only called three times, which is a record.':G.score<1200?'Bin Whisperer. Cans fear and respect you.':'Route Legend. Little kids wave at the truck, and you honk back.';
+  const log=$('log');log.innerHTML='';G.comp.forEach(s=>{const li=document.createElement('li');li.textContent=s;log.append(li)});
+  $('over').classList.add('on')}
+$('go').addEventListener('click',start);$('again').addEventListener('click',start);
+reset();requestAnimationFrame(loop);
+}
+</script>
+<div id="upd" role="status" style="display:none;position:fixed;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));z-index:50;background:#1b1f23;color:#fff;border-radius:14px;padding:10px 14px;font:800 15px Nunito,system-ui,sans-serif;align-items:center;gap:10px;box-shadow:0 6px 20px #0006">
+<span style="flex:1">A new version of this game is ready.</span>
+<button id="updBtn" style="min-height:44px;padding:6px 16px;border:0;border-radius:10px;background:#ffd400;color:#1b1f23;font:800 15px Nunito,sans-serif;cursor:pointer">Update</button>
+</div>
+<script>
+{
+const hash=t=>{let x=0;for(let i=0;i<t.length;i++)x=(x*31+t.charCodeAt(i))|0;return x};
+const get=()=>fetch(location.pathname,{cache:'no-store'}).then(r=>r.ok?r.text():null).then(t=>t&&hash(t)).catch(()=>null);
+let base=null;get().then(v=>base=v);
+const check=()=>{if(base===null)return;get().then(v=>{if(v!==null&&v!==base)document.getElementById('upd').style.display='flex'})};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check()});
+addEventListener('pageshow',e=>{if(e.persisted)check()});
+document.getElementById('updBtn').addEventListener('click',()=>location.reload());
+}
+</script>
+</body>
+</html>
