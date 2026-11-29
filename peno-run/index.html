@@ -127,7 +127,7 @@ const geo=()=>({hz:H*.33,base:H*.92,lw:Math.min(W*.27,H*.2)});
 const sc=d=>F/(F+Math.max(-4,d));
 const proj=(lane,d,y=0)=>{const g=geo(),s=sc(d);return{x:W/2+lane*g.lw*s,y:g.hz+(g.base-g.hz)*s-y*g.lw*s,s}};
 
-function reset(){S={st:'ready',dist:0,speed:14,treats:0,sniffs:0,lane:0,lx:0,jump:0,duck:0,obs:[],items:[],next:22,why:'',t:0,scared:0,run:0};hud()}
+function reset(){S={st:'ready',dist:0,speed:10,treats:0,sniffs:0,lane:0,lx:0,jump:0,duck:0,obs:[],items:[],next:22,why:'',t:0,scared:0,run:0};hud()}
 const score=()=>Math.floor(S.dist)+S.treats*10+S.sniffs*50;
 function hud(){$('hScore').textContent=score().toLocaleString();$('hTreats').textContent=S.treats;$('hBest').textContent=best.toLocaleString()}
 function toast(s){const t=$('toast');t.textContent=s;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),1500)}
@@ -153,7 +153,7 @@ function update(dt){S.t+=dt;for(const f of snow){f.y+=f.v*dt;if(f.y>1){f.y=0;f.x
   const mv=(S.st==='play'?S.speed:S.st==='ready'?5:0)*dt;
   for(const hs of houses){hs.d-=mv;if(hs.d<-6)hs.d+=84}
   if(S.st!=='play'){S.lx+=(S.lane-S.lx)*Math.min(1,dt*12);return}
-  S.run+=dt*S.speed*.9;S.dist+=mv*.5;S.speed=Math.min(34,14+S.t*.28);
+  S.run+=dt*S.speed*.9;S.dist+=mv*.5;S.speed=Math.min(33,10+S.t*.24);
   S.lx+=(S.lane-S.lx)*Math.min(1,dt*14);if(S.jump>0)S.jump-=dt;if(S.duck>0)S.duck-=dt;
   S.next-=mv;if(S.next<=0){spawnRow();S.next=Math.max(9,17-S.t*.1)+Math.random()*4}
   let near=0;
