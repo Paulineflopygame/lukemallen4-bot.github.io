@@ -20,5 +20,16 @@
     "titleColor": "#2e7d4f",
     "titleFont": "Bungee",
     "button": "#2e7d4f"
+  },
+  {
+    "title": "Chimney Hop",
+    "href": "/chimney-hop/",
+    "art": "art/chimney-hop.svg",
+    "blurb": "Hop a sooty sweep between chimneys and soot clouds on a snowy night. Grab your tips. Don't hug the bricks.",
+    "bg": "#f2c94c",
+    "ink": "#1d2347",
+    "titleColor": "#b5452f",
+    "titleFont": "Rye",
+    "button": "#1d2347"
   }
 ]
