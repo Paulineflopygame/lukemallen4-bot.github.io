@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Peño Run</title>
+<link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: goofy, loving, a nervous good boy
+   IDEA: a holiday-lit neighborhood street seen from behind a running dog
+   PICTURE: the street itself, Peño in his maroon hoodie in the foreground
+   COLOUR and TYPE: evening navy, hoodie maroon, Peño tan, string-light warm; Luckiest Guy + Nunito
+   LAYOUT: title, HUD, the run, how-to; start and game-over cards */
+:root{color-scheme:light dark;--bg:light-dark(#f3ece4,#17141c);--ink:light-dark(#2a1d1a,#f4ece6);--panel:light-dark(#fff,#241f29);--soft:light-dark(#6e5f58,#b8aaa3);--maroon:#7d1d2c;--tan:#c9874a;--gold:#ffcf5a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:560px;margin:0 auto;padding:14px 10px 32px}
+h1,h2{font-family:"Luckiest Guy",Nunito,sans-serif;font-weight:400;line-height:1.05;margin:0;letter-spacing:.5px}
+h1{font-size:clamp(38px,11vw,54px);text-align:center;color:var(--maroon);text-shadow:3px 3px 0 var(--gold)}
+.sub{text-align:center;color:var(--soft);font-weight:700;margin:2px 0 10px}
+.hud{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.hud div{background:var(--panel);border-radius:14px;padding:5px;text-align:center}
+.hud b{display:block;font:22px "Luckiest Guy",sans-serif;white-space:nowrap}
+.hud span{font-size:13px;color:var(--soft);font-weight:700}
+.arena{position:relative;height:min(70vh,600px);min-height:420px;border-radius:22px;overflow:hidden;border:6px solid var(--maroon);background:#1c2340;touch-action:none;user-select:none;-webkit-user-select:none}
+.arena canvas{position:absolute;inset:0;width:100%;height:100%}
+.toast{position:absolute;left:10px;right:10px;top:10px;background:#2a1d1ae6;color:#fff;border-radius:12px;padding:8px 12px;font-weight:800;font-size:15px;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}
+.toast.on{opacity:1}
+.ov{position:absolute;inset:0;display:none;place-items:center;background:#17141cb0;padding:14px;overflow:auto}
+.ov.on{display:grid}
+.card{background:var(--panel);color:var(--ink);border-radius:20px;padding:18px;max-width:370px;width:100%;border:5px solid var(--gold);text-align:center}
+.card h2{font-size:32px;color:var(--maroon)}
+.card p{margin:8px 0}
+.card svg{width:130px;height:130px;display:block;margin:0 auto}
+.btn{font:20px "Luckiest Guy",sans-serif;min-height:50px;padding:10px 24px;border-radius:14px;border:0;background:var(--maroon);color:#fff;cursor:pointer;box-shadow:0 4px 0 #4a0f19;margin-top:8px}
+.btn:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.ctl{font-size:14px;color:var(--soft);font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.stats div{background:var(--bg);border-radius:12px;padding:6px}
+.stats b{display:block;font:22px "Luckiest Guy",sans-serif}
+.stats span{font-size:12px;color:var(--soft);font-weight:700}
+.verdict{font-weight:800;background:var(--gold);color:#2a1d1a;border-radius:12px;padding:10px;margin:8px 0}
+.how{font-size:15px;color:var(--soft);text-align:center;margin:10px 4px 0}
+.back{display:block;text-align:center;margin-top:10px;color:var(--maroon);font-weight:800}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>Peño Run</h1>
+  <p class="sub">Starring Jalapeño · Good boy · Scared of literally everything</p>
+  <div class="hud">
+    <div><b id="hScore">0</b><span>Score</span></div>
+    <div><b id="hTreats">0</b><span>Treats</span></div>
+    <div><b id="hBest">0</b><span>Best</span></div>
+  </div>
+  <div class="arena" id="arena">
+    <canvas id="cv"></canvas>
+    <div class="toast" id="toast" aria-live="polite"></div>
+    <div class="ov on" id="intro"><div class="card">
+      <svg id="pFace" viewBox="0 0 130 130" aria-label="Peño in his maroon hoodie"></svg>
+      <h2>Walkies!</h2>
+      <p>Peño is out for his walk, and the whole neighborhood is out to get him. Plastic bags. Squirrels. A waving inflatable Santa. The Roomba from next door.</p>
+      <p class="ctl">Swipe left/right to change lanes · Swipe up to jump · Swipe down to duck<br>Arrow keys work too. Grab the treats!</p>
+      <button class="btn" id="go">Grab the leash</button>
+    </div></div>
+    <div class="ov" id="over"><div class="card">
+      <h2>Spooked!</h2>
+      <p id="oWhy"></p>
+      <div class="stats" id="oStats"></div>
+      <div class="verdict" id="oVerdict"></div>
+      <div id="board"></div>
+      <button class="btn" id="again">One more walk</button>
+    </div></div>
+  </div>
+  <p class="how">Jump over low stuff, duck under high stuff, and switch lanes around anything big. Everything speeds up the longer you run.</p>
+  <a class="back" href="/">← Back to Dad's Arcade</a>
+</main>
+<script src="/scores.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d'),arena=$('arena');
+let W=0,H=0;
+function size(){const r=devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=W*r;cv.height=H*r;ctx.setTransform(r,0,0,r,0,0)}
+const ro=new ResizeObserver(size);ro.observe(cv);size();
+
+$('pFace').innerHTML=`<circle cx="65" cy="65" r="62" fill="#ffcf5a"/>
+<path d="M22 130 Q24 92 65 88 Q106 92 108 130Z" fill="#7d1d2c"/><path d="M42 92 Q65 112 88 92" stroke="#5a1220" stroke-width="5" fill="none"/>
+<path d="M30 44 Q18 70 30 86 Q44 72 42 48Z" fill="#8a4f2a"/><path d="M100 44 Q112 70 100 86 Q86 72 88 48Z" fill="#8a4f2a"/>
+<ellipse cx="65" cy="58" rx="30" ry="33" fill="#c9874a"/><ellipse cx="65" cy="78" rx="17" ry="14" fill="#3a2a22"/>
+<ellipse cx="65" cy="72" rx="8" ry="5.5" fill="#111"/><circle cx="52" cy="54" r="5" fill="#2a1a12"/><circle cx="78" cy="54" r="5" fill="#2a1a12"/>
+<circle cx="53.5" cy="52.5" r="1.6" fill="#fff"/><circle cx="79.5" cy="52.5" r="1.6" fill="#fff"/>
+<path d="M45 46 Q52 43 58 47 M72 47 Q78 43 85 46" stroke="#6b3a1c" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+<text x="65" y="122" text-anchor="middle" font-family="Luckiest Guy,sans-serif" font-size="12" fill="#fff">PEÑO</text>`;
+
+const OB={
+ trash:{h:'low',e:'🗑️',sz:1.0,why:'Peño tripped over a trash can and is now emotionally attached to it.'},
+ puddle:{h:'low',puddle:1,why:'Peño stepped in a puddle. He thinks it\'s a bath. He is NOT okay.'},
+ squirrel:{h:'low',e:'🐿️',sz:.8,move:3.2,why:'The squirrel won. The squirrel always wins.'},
+ roomba:{h:'low',roomba:1,move:1.4,why:'The neighbor\'s Roomba got loose. Peño will be in therapy.'},
+ lights:{h:'high',lights:1,why:'Peño got tangled in holiday lights. He is now a decoration.'},
+ bag:{h:'high',e:'🛍️',sz:.8,move:1.8,float:1,why:'A plastic bag floated by. Peño has never been so betrayed.'},
+ branch:{h:'high',branch:1,why:'A tree branch bonked Peño. He blames the cat.'},
+ santa:{h:'full',e:'🎅',sz:2.0,sway:1,why:'An inflatable Santa waved at him. Peño is hiding under the porch until January.'},
+ car:{h:'full',e:'🚙',sz:1.6,why:'Peño ran into a parked car. The car alarm made it so much worse.'},
+ cat:{h:'full',e:'🐈‍⬛',sz:1.1,why:'A cat hissed. Peño is twice its size and still lost.'},
+ skater:{h:'full',e:'🛹',sz:1.1,rider:1,charge:9,why:'A skateboarder rolled by. Peño\'s life flashed before his eyes. It was mostly naps.'},
+ mail:{h:'full',e:'📮',sz:1.3,why:'The mailbox. Historic enemy. He had to stop and bark at it.'}
+};
+const LOW=['trash','puddle','squirrel','roomba'],HIGH=['lights','bag','branch'],FULL=['santa','car','cat','skater','mail'];
+const SNIFF=['Sniff break! A very important hydrant.','Pee-mail checked. Important news from the neighborhood.','Hydrant located. Hydrant claimed.'];
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+
+const hapL=document.createElement('label'),hapI=document.createElement('input');hapI.type='checkbox';hapI.setAttribute('switch','');hapL.append(hapI);hapL.style.cssText='position:fixed;left:-9999px;opacity:0;pointer-events:none';hapL.setAttribute('aria-hidden','true');document.body.append(hapL);
+function haptic(p){try{if(navigator.vibrate&&navigator.vibrate(p))return}catch(e){}const n=Array.isArray(p)?Math.ceil(p.length/2):1;for(let i=0;i<n;i++)setTimeout(()=>{try{hapL.click()}catch(e){}},i*90)}
+let AC=null;
+function audio(){try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}}
+function tone(f,d,type,v,w=0,f2){if(!AC)return;try{const o=AC.createOscillator(),g=AC.createGain(),s=AC.currentTime+w;o.type=type;o.frequency.setValueAtTime(f,s);if(f2)o.frequency.exponentialRampToValueAtTime(f2,s+d);g.gain.setValueAtTime(v,s);g.gain.exponentialRampToValueAtTime(.001,s+d);o.connect(g).connect(AC.destination);o.start(s);o.stop(s+d)}catch(e){}}
+const sJump=()=>tone(380,.18,'triangle',.12,0,720),sDuck=()=>tone(400,.15,'triangle',.1,0,200),sSwish=()=>tone(600,.06,'sine',.06),sTreat=()=>{tone(988,.06,'square',.07);tone(1318,.1,'square',.07,.05)},sYelp=()=>{tone(900,.12,'sawtooth',.18,0,1400);tone(1200,.3,'sawtooth',.15,.12,500)},sSniff=()=>{for(let i=0;i<3;i++)tone(200,.05,'sine',.12,i*.09)};
+
+let best=0;try{best=+localStorage.getItem('penoBest')||0}catch(e){}
+let S,last=0,toastT=0;
+const F=6,FAR=70,houses=[];for(let i=0;i<12;i++)houses.push({d:i*7,side:i%2?1:-1,c:pick(['#7a4d3a','#4d5d7a','#6d7a4d','#7a6a4d','#5d4d7a']),lit:Math.random()<.8});
+const snow=Array.from({length:50},()=>({x:Math.random(),y:Math.random(),v:.04+Math.random()*.06,r:1+Math.random()*1.8}));
+const geo=()=>({hz:H*.33,base:H*.92,lw:Math.min(W*.27,H*.2)});
+const sc=d=>F/(F+Math.max(-4,d));
+const proj=(lane,d,y=0)=>{const g=geo(),s=sc(d);return{x:W/2+lane*g.lw*s,y:g.hz+(g.base-g.hz)*s-y*g.lw*s,s}};
+
+function reset(){S={st:'ready',dist:0,speed:14,treats:0,sniffs:0,lane:0,lx:0,jump:0,duck:0,obs:[],items:[],next:22,why:'',t:0,scared:0,run:0};hud()}
+const score=()=>Math.floor(S.dist)+S.treats*10+S.sniffs*50;
+function hud(){$('hScore').textContent=score().toLocaleString();$('hTreats').textContent=S.treats;$('hBest').textContent=best.toLocaleString()}
+function toast(s){const t=$('toast');t.textContent=s;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),1500)}
+
+function act(a){if(S.st!=='play')return;audio();
+  if(a==='L'&&S.lane>-1){S.lane--;sSwish()}if(a==='R'&&S.lane<1){S.lane++;sSwish()}
+  if(a==='U'&&S.jump<=0){S.jump=.62;S.duck=0;sJump()}if(a==='D'){S.duck=.6;if(S.jump>0)S.jump=Math.min(S.jump,.12);sDuck()}}
+let sw=null;
+arena.addEventListener('pointerdown',e=>{if(e.target.closest('.ov'))return;e.preventDefault();sw={x:e.clientX,y:e.clientY,done:false}});
+arena.addEventListener('pointermove',e=>{if(!sw||sw.done)return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;if(Math.hypot(dx,dy)>28){sw.done=true;act(Math.abs(dx)>Math.abs(dy)?(dx<0?'L':'R'):(dy<0?'U':'D'))}});
+arena.addEventListener('pointerup',e=>{if(sw&&!sw.done&&S.st==='play'){const b=arena.getBoundingClientRect();act(e.clientX-b.left<b.width/2?'L':'R')}sw=null});
+arena.addEventListener('pointercancel',()=>sw=null);
+addEventListener('keydown',e=>{const m={ArrowLeft:'L',ArrowRight:'R',ArrowUp:'U',ArrowDown:'D',a:'L',d:'R',w:'U',s:'D',' ':'U'};if(m[e.key]&&S.st==='play'){e.preventDefault();act(m[e.key])}});
+
+function spawnRow(){const lanes=[-1,0,1].sort(()=>Math.random()-.5);let nFull=0;const n=Math.random()<.45?2:1;
+  for(let i=0;i<n;i++){let pool=Math.random()<.4?FULL:Math.random()<.5?LOW:HIGH;if(pool===FULL&&nFull>=1&&n>1)pool=LOW;if(pool===FULL)nFull++;
+    const type=pick(pool),T=OB[type],l=lanes[i];S.obs.push({type,lane:l,lx:l,d:FAR,tgt:l,ph:Math.random()*6,hit:false})}
+  const free=lanes[n]??lanes[0];
+  if(Math.random()<.6)for(let k=0;k<5;k++)S.items.push({k:'treat',lane:free,d:FAR+2+k*2.2});
+  else if(Math.random()<.18)S.items.push({k:'hydrant',lane:free,d:FAR+4})}
+
+function update(dt){S.t+=dt;for(const f of snow){f.y+=f.v*dt;if(f.y>1){f.y=0;f.x=Math.random()}}
+  const mv=(S.st==='play'?S.speed:S.st==='ready'?5:0)*dt;
+  for(const hs of houses){hs.d-=mv;if(hs.d<-6)hs.d+=84}
+  if(S.st!=='play'){S.lx+=(S.lane-S.lx)*Math.min(1,dt*12);return}
+  S.run+=dt*S.speed*.9;S.dist+=mv*.5;S.speed=Math.min(34,14+S.t*.28);
+  S.lx+=(S.lane-S.lx)*Math.min(1,dt*14);if(S.jump>0)S.jump-=dt;if(S.duck>0)S.duck-=dt;
+  S.next-=mv;if(S.next<=0){spawnRow();S.next=Math.max(9,17-S.t*.1)+Math.random()*4}
+  let near=0;
+  for(const o of S.obs){const T=OB[o.type];o.d-=mv+(T.charge&&o.d<40?T.charge*dt:0);
+    if(T.move&&o.d<45&&o.d>4){if(Math.abs(o.lx-o.tgt)<.05&&Math.random()<dt*.9)o.tgt=Math.max(-1,Math.min(1,o.tgt+(Math.random()<.5?-1:1)));o.lx+=(o.tgt-o.lx)*Math.min(1,dt*T.move)}
+    if((T.move||T.charge||T.sway)&&o.d<14&&o.d>0)near=1;
+    if(!o.hit&&o.d<.7&&o.d>-.5&&Math.abs(o.lx-S.lx)<.55){const air=S.jump>.08&&S.jump<.58,low=S.duck>0;
+      if((T.h==='low'&&!air)||(T.h==='high'&&!low)||T.h==='full'){o.hit=true;die(T.why);return}}}
+  S.scared=near?Math.min(1,S.scared+dt*4):Math.max(0,S.scared-dt*2);
+  for(const it of S.items){it.d-=mv;if(!it.got&&it.d<.7&&it.d>-.5&&Math.abs(it.lane-S.lx)<.55){it.got=true;if(it.k==='treat'){S.treats++;sTreat()}else{S.sniffs++;sSniff();toast(pick(SNIFF)+' +50')}}}
+  S.obs=S.obs.filter(o=>o.d>-5);S.items=S.items.filter(i=>i.d>-5&&!i.got);
+  const sc0=score();if(sc0>0&&Math.floor(sc0/1000)>Math.floor((sc0-mv*.5)/1000))toast(pick(['Good boy!','Who\'s a brave boy?!','Peño is unstoppable (until the next bag).']));
+  hud()}
+
+function die(why){S.st='dead';S.why=why;sYelp();haptic([90,50,90,50,220]);const sc0=score();if(sc0>best){best=sc0;try{localStorage.setItem('penoBest',best)}catch(e){}}hud();setTimeout(gameOver,700)}
+
+function emoji(e,x,y,sz){ctx.font=`${sz}px serif`;ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText(e,x,y)}
+function drawObs(o){const T=OB[o.type],p=proj(o.lx,o.d),u=geo().lw*p.s;
+  if(T.puddle){ctx.fillStyle='#5aa9e6aa';ctx.beginPath();ctx.ellipse(p.x,p.y-u*.04,u*.42,u*.12,0,0,7);ctx.fill();ctx.fillStyle='#ffffff55';ctx.beginPath();ctx.ellipse(p.x-u*.1,p.y-u*.07,u*.12,u*.03,0,0,7);ctx.fill();return}
+  if(T.roomba){ctx.fillStyle='#3d3d44';ctx.beginPath();ctx.ellipse(p.x,p.y-u*.08,u*.3,u*.1,0,0,7);ctx.fill();ctx.fillStyle='#8a8a94';ctx.fillRect(p.x-u*.3,p.y-u*.14,u*.6,u*.06);ctx.fillStyle=Math.sin(S.t*8)>0?'#4cff7a':'#1a7a3a';ctx.beginPath();ctx.arc(p.x,p.y-u*.15,u*.03,0,7);ctx.fill();return}
+  if(T.lights){const y=p.y-u*.75;ctx.strokeStyle='#2c3e2c';ctx.lineWidth=Math.max(1,u*.03);ctx.beginPath();ctx.moveTo(p.x-u*.5,y-u*.1);ctx.quadraticCurveTo(p.x,y+u*.12,p.x+u*.5,y-u*.1);ctx.stroke();
+    ctx.fillStyle='#555';ctx.fillRect(p.x-u*.52,y-u*.1,u*.04,u*.85);ctx.fillRect(p.x+u*.48,y-u*.1,u*.04,u*.85);
+    const cols=['#ff4d4d','#4dff88','#ffd84d','#4da6ff'];for(let i=0;i<7;i++){const t=(i+.5)/7,x=p.x-u*.5+u*t,yy=y-u*.1+Math.sin(t*Math.PI)*u*.11;ctx.fillStyle=cols[(i+Math.floor(S.t*3))%4];ctx.beginPath();ctx.arc(x,yy+u*.04,u*.035,0,7);ctx.fill()}return}
+  if(T.branch){const y=p.y-u*.8;ctx.strokeStyle='#5a3d26';ctx.lineWidth=u*.08;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(p.x-u*.6,y-u*.2);ctx.lineTo(p.x+u*.5,y+u*.02);ctx.stroke();emoji('🍂',p.x+u*.2,y+u*.2,u*.25);return}
+  let y=p.y,sz=u*T.sz;if(T.float)y-=u*(.55+Math.sin(S.t*3+o.ph)*.08);
+  ctx.save();if(T.sway){ctx.translate(p.x,y);ctx.rotate(Math.sin(S.t*2+o.ph)*.18);ctx.translate(-p.x,-y)}
+  ctx.fillStyle='#0004';ctx.beginPath();ctx.ellipse(p.x,p.y,sz*.32,sz*.08,0,0,7);ctx.fill();
+  if(T.rider)emoji('🧑',p.x,y-sz*.45,sz*.9);emoji(T.e,p.x,y,sz);ctx.restore()}
+function drawItem(it){const p=proj(it.lane,it.d),u=geo().lw*p.s;
+  if(it.k==='treat'){const bob=Math.sin(S.t*5+it.d)*u*.04;emoji('🦴',p.x,p.y-u*.15+bob,u*.32);return}
+  ctx.fillStyle='#d62828';ctx.fillRect(p.x-u*.09,p.y-u*.42,u*.18,u*.42);ctx.beginPath();ctx.arc(p.x,p.y-u*.42,u*.11,Math.PI,0);ctx.fill();ctx.fillRect(p.x-u*.15,p.y-u*.3,u*.3,u*.07);ctx.fillStyle='#ffd84d';ctx.fillRect(p.x-u*.12,p.y-u*.06,u*.24,u*.06)}
+
+function drawPeno(){const p=proj(S.lx,0),u=geo().lw;let jy=0;if(S.jump>0){const t=1-S.jump/.62;jy=Math.sin(t*Math.PI)*u*.75}
+  const duck=S.duck>0,dead=S.st==='dead',x=p.x,base=p.y,bob=S.st==='play'?Math.abs(Math.sin(S.run))*u*.04:0;
+  ctx.fillStyle='#0005';ctx.beginPath();ctx.ellipse(x,base,u*.3*(1-jy/(u*2)),u*.07,0,0,7);ctx.fill();
+  const y=base-jy-bob,sh=duck?.62:1;ctx.save();ctx.translate(x,y);if(dead)ctx.rotate(Math.sin(S.t*30)*.08);
+  const leg=S.st==='play'&&!S.jump?Math.sin(S.run*1.6)*u*.05:0;ctx.fillStyle='#b8763d';
+  ctx.fillRect(-u*.2,-u*.12+leg,u*.09,u*.12-leg);ctx.fillRect(u*.11,-u*.12-leg,u*.09,u*.12+leg);
+  ctx.strokeStyle='#c9874a';ctx.lineWidth=u*.07;ctx.lineCap='round';const wag=Math.sin(S.t*(dead?2:14))*u*.12;
+  ctx.beginPath();ctx.moveTo(0,-u*.3*sh);ctx.quadraticCurveTo(wag,-u*.55*sh,wag*1.4,-u*.62*sh-(S.scared?-u*.25:0));ctx.stroke();
+  ctx.fillStyle='#7d1d2c';ctx.beginPath();ctx.ellipse(0,-u*.33*sh,u*.3,u*.27*sh,0,0,7);ctx.fill();
+  ctx.fillStyle='#5a1220';ctx.fillRect(-u*.28,-u*.17*sh,u*.56,u*.05);
+  ctx.fillStyle='#fff';ctx.font=`${u*.09}px "Luckiest Guy",sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('PEÑO',0,-u*.36*sh);
+  const hy=-u*.66*sh;ctx.fillStyle='#7d1d2c';ctx.beginPath();ctx.ellipse(0,hy+u*.1,u*.2,u*.1,0,0,7);ctx.fill();
+  ctx.fillStyle='#c9874a';ctx.beginPath();ctx.ellipse(0,hy,u*.17,u*.16,0,0,7);ctx.fill();
+  const flat=S.scared*u*.08;ctx.fillStyle='#8a4f2a';
+  for(const s of[-1,1]){ctx.beginPath();ctx.ellipse(s*(u*.17+flat*.6),hy+u*.03+flat*.4,u*.07,u*.13-flat*.3,s*(.5+S.scared*.6),0,7);ctx.fill()}
+  ctx.restore();
+  if((S.scared>.5||dead)){ctx.fillStyle='#fff';ctx.font=`${u*.22}px "Luckiest Guy",sans-serif`;ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText(dead?'YELP!':'!!',x+u*.3,y-u*.85*sh)}}
+
+function draw(){const g=geo(),w=W,h=H;
+  const sky=ctx.createLinearGradient(0,0,0,g.hz);sky.addColorStop(0,'#141a33');sky.addColorStop(1,'#46407a');ctx.fillStyle=sky;ctx.fillRect(0,0,w,g.hz);
+  ctx.fillStyle='#f7eec8';ctx.beginPath();ctx.arc(w*.82,h*.1,h*.04,0,7);ctx.fill();
+  ctx.fillStyle='#e9eef7';ctx.fillRect(0,g.hz,w,h-g.hz);
+  const L=(l,d)=>proj(l,d);const a=L(-1.6,FAR),b=L(1.6,FAR),c=L(1.6,-3),d=L(-1.6,-3);
+  ctx.fillStyle='#55555f';ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.fill();
+  ctx.fillStyle='#c9cdd6';for(const s of[-1,1]){const p1=L(s*1.6,FAR),p2=L(s*1.95,FAR),p3=L(s*1.95,-3),p4=L(s*1.6,-3);ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(p2.x,p2.y);ctx.lineTo(p3.x,p3.y);ctx.lineTo(p4.x,p4.y);ctx.fill()}
+  ctx.fillStyle='#e6e6ea';const off=(S.dist*2)%6;for(const l of[-.5,.5])for(let z=-off;z<FAR;z+=6){const p1=L(l,z),p2=L(l,z+2.5);ctx.lineWidth=Math.max(1,6*p1.s);ctx.strokeStyle='#e6e6ea';ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(p2.x,p2.y);ctx.stroke()}
+  const things=[];for(const hs of houses)things.push({d:hs.d,f:()=>{const p=proj(hs.side*2.9,hs.d),u=g.lw*p.s;if(p.s<=0)return;
+      ctx.fillStyle=hs.c;ctx.fillRect(p.x-u*.8,p.y-u*1.1,u*1.6,u*1.1);ctx.fillStyle='#2d2530';ctx.beginPath();ctx.moveTo(p.x-u*.95,p.y-u*1.1);ctx.lineTo(p.x,p.y-u*1.7);ctx.lineTo(p.x+u*.95,p.y-u*1.1);ctx.fill();
+      ctx.fillStyle='#fff';ctx.fillRect(p.x-u*.95,p.y-u*1.14,u*1.9,u*.06);ctx.fillStyle='#ffd77a';ctx.fillRect(p.x-u*.5,p.y-u*.8,u*.3,u*.25);ctx.fillRect(p.x+u*.2,p.y-u*.8,u*.3,u*.25);
+      if(hs.lit){const cols=['#ff4d4d','#4dff88','#ffd84d','#4da6ff'];for(let i=0;i<8;i++){ctx.fillStyle=cols[(i+Math.floor(S.t*2))%4];ctx.beginPath();ctx.arc(p.x-u*.8+u*1.6*i/7,p.y-u*1.06,u*.035,0,7);ctx.fill()}}}});
+  for(const o of S.obs)things.push({d:o.d,f:()=>drawObs(o)});for(const it of S.items)things.push({d:it.d,f:()=>drawItem(it)});
+  things.push({d:0,f:drawPeno,pl:1});things.sort((p,q)=>q.d-p.d||(p.pl?1:-1));for(const t of things)if(t.d<FAR)t.f();
+  ctx.fillStyle='#fff';for(const f of snow){ctx.globalAlpha=.85;ctx.beginPath();ctx.arc(f.x*w,f.y*h,f.r,0,7);ctx.fill()}ctx.globalAlpha=1;
+  if(S.st==='ready'){ctx.fillStyle='#fff';ctx.font=`${Math.max(18,h*.04)}px "Luckiest Guy",sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('Swipe to start!',w/2,h*.45)}}
+
+function loop(now){const dt=Math.min(.04,(now-(last||now))/1000);last=now;if(W&&S){update(dt);draw()}requestAnimationFrame(loop)}
+function start(){audio();size();reset();S.st='play';$('intro').classList.remove('on');$('over').classList.remove('on')}
+function gameOver(){const sc0=score();$('oWhy').textContent=S.why;
+  $('oStats').innerHTML=[[sc0.toLocaleString(),'Score'],[S.treats,'Treats'],[Math.floor(S.dist)+'m','Distance']].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
+  $('oVerdict').textContent=sc0<300?'Couch Potato. Peño would like to go home now.':sc0<900?'Good Boy. Solid walk. Several barks.':sc0<1800?'Very Good Boy. The neighborhood respects him.':'Goodest Boy in the Neighborhood. Squirrels fear him (they don\'t).';
+  if(window.Arcade)Arcade.board($('board'),'peno-run',sc0,S.treats+' treats',sc0.toLocaleString());
+  $('over').classList.add('on')}
+$('go').addEventListener('click',start);$('again').addEventListener('click',start);
+reset();requestAnimationFrame(loop);
+}
+</script>
+<div id="upd" role="status" style="display:none;position:fixed;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));z-index:50;background:#1b1f23;color:#fff;border-radius:14px;padding:10px 14px;font:800 15px Nunito,system-ui,sans-serif;align-items:center;gap:10px;box-shadow:0 6px 20px #0006">
+<span style="flex:1">A new version of this game is ready.</span>
+<button id="updBtn" style="min-height:44px;padding:6px 16px;border:0;border-radius:10px;background:#ffd400;color:#1b1f23;font:800 15px Nunito,sans-serif;cursor:pointer">Update</button>
+</div>
+<script>
+{
+const hash=t=>{let x=0;for(let i=0;i<t.length;i++)x=(x*31+t.charCodeAt(i))|0;return x};
+const get=()=>fetch(location.pathname,{cache:'no-store'}).then(r=>r.ok?r.text():null).then(t=>t&&hash(t)).catch(()=>null);
+let base=null;get().then(v=>base=v);
+const check=()=>{if(base===null)return;get().then(v=>{if(v!==null&&v!==base)document.getElementById('upd').style.display='flex'})};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check()});
+addEventListener('pageshow',e=>{if(e.persisted)check()});
+document.getElementById('updBtn').addEventListener('click',()=>location.reload());
+}
+</script>
+</body>
+</html>

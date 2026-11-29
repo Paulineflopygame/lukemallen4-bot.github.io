@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 190" preserveAspectRatio="xMidYMid slice">
+<defs><linearGradient id="k" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#141a33"/><stop offset="1" stop-color="#46407a"/></linearGradient></defs>
+<rect width="400" height="70" fill="url(#k)"/><rect y="70" width="400" height="120" fill="#e9eef7"/>
+<path d="M190 70 L210 70 L330 190 L70 190Z" fill="#55555f"/>
+<path d="M196 72 L180 190 M204 72 L220 190" stroke="#e6e6ea" stroke-width="3" stroke-dasharray="12 10"/>
+<g><rect x="20" y="40" width="70" height="50" fill="#7a4d3a"/><path d="M12 40 L55 12 L98 40Z" fill="#2d2530"/><rect x="30" y="55" width="14" height="12" fill="#ffd77a"/><rect x="62" y="55" width="14" height="12" fill="#ffd77a"/>
+<g fill="#ff4d4d"><circle cx="16" cy="42" r="2.5"/><circle cx="44" cy="42" r="2.5"/><circle cx="72" cy="42" r="2.5"/></g><g fill="#4dff88"><circle cx="30" cy="42" r="2.5"/><circle cx="58" cy="42" r="2.5"/><circle cx="86" cy="42" r="2.5"/></g></g>
+<g><rect x="310" y="40" width="70" height="50" fill="#4d5d7a"/><path d="M302 40 L345 12 L388 40Z" fill="#2d2530"/><rect x="320" y="55" width="14" height="12" fill="#ffd77a"/><rect x="352" y="55" width="14" height="12" fill="#ffd77a"/>
+<g fill="#ffd84d"><circle cx="306" cy="42" r="2.5"/><circle cx="334" cy="42" r="2.5"/><circle cx="362" cy="42" r="2.5"/></g><g fill="#4da6ff"><circle cx="320" cy="42" r="2.5"/><circle cx="348" cy="42" r="2.5"/><circle cx="376" cy="42" r="2.5"/></g></g>
+<text x="240" y="98" font-size="26">🛍️</text><text x="150" y="112" font-size="22">🐿️</text>
+<g transform="translate(200 120)">
+<path d="M-44 70 Q-42 22 0 18 Q42 22 44 70Z" fill="#7d1d2c"/><text x="0" y="52" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="12" fill="#fff">PEÑO</text>
+<path d="M-30 -20 Q-44 6 -32 24 Q-18 10 -20 -14Z" fill="#8a4f2a"/><path d="M30 -20 Q44 6 32 24 Q18 10 20 -14Z" fill="#8a4f2a"/>
+<ellipse cx="0" cy="-6" rx="27" ry="30" fill="#c9874a"/><ellipse cx="0" cy="12" rx="15" ry="12" fill="#3a2a22"/><ellipse cx="0" cy="7" rx="7" ry="5" fill="#111"/>
+<circle cx="-11" cy="-10" r="4.5" fill="#2a1a12"/><circle cx="11" cy="-10" r="4.5" fill="#2a1a12"/><circle cx="-10" cy="-11.5" r="1.5" fill="#fff"/><circle cx="12" cy="-11.5" r="1.5" fill="#fff"/>
+<text x="34" y="-28" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="20" fill="#ffcf5a">!!</text>
+</g>
+</svg>
