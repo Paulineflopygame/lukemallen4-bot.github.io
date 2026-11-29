@@ -100,18 +100,18 @@ const ro=new ResizeObserver(size);ro.observe(cv);size();
 // Shapes drawn in a 0..1 box (width) x 0..1 box (height) via helpers
 const E=(c,x,y,rx,ry)=>{c.moveTo(x+rx,y);c.ellipse(x,y,rx,ry,0,0,Math.PI*2)};
 const PIECES=[
- {name:'The Classic Bear',k:'Order 1 · Every carver\'s first love',time:45,desc:'A sitting bear. Round head, round ears, round everything. Bears are forgiving. Judges are not.',
+ {name:'The Classic Bear',k:'Order 1 · Every carver\'s first love',time:75,desc:'A sitting bear. Round head, round ears, round everything. Bears are forgiving. Judges are not.',
   path:c=>{E(c,.5,.22,.17,.13);E(c,.33,.11,.075,.06);E(c,.67,.11,.075,.06);E(c,.5,.6,.3,.3);E(c,.3,.5,.08,.16);E(c,.7,.5,.08,.16);E(c,.35,.9,.13,.07);E(c,.65,.9,.13,.07)}},
- {name:'The Bald Eagle',k:'Order 2 · For the VFW hall',time:44,desc:'Wings up, head proud. Every tourist wants one. Those wingtips are thin, so watch the detail work.',
+ {name:'The Bald Eagle',k:'Order 2 · For the VFW hall',time:80,desc:'Wings up, head proud. Every tourist wants one. Those wingtips are thin, so watch the detail work.',
   path:c=>{E(c,.5,.55,.15,.27);E(c,.5,.2,.11,.09);c.moveTo(.58,.2);c.lineTo(.7,.24);c.lineTo(.58,.27);c.closePath();
    c.moveTo(.4,.42);c.lineTo(.06,.12);c.lineTo(.12,.36);c.lineTo(.08,.42);c.lineTo(.2,.55);c.lineTo(.4,.62);c.closePath();
    c.moveTo(.6,.42);c.lineTo(.94,.12);c.lineTo(.88,.36);c.lineTo(.92,.42);c.lineTo(.8,.55);c.lineTo(.6,.62);c.closePath();
    c.moveTo(.42,.78);c.lineTo(.58,.78);c.lineTo(.64,.96);c.lineTo(.36,.96);c.closePath()}},
- {name:'"WELCOME" Sign',k:'Order 3 · For a lady who "wants it rustic"',time:46,desc:'It\'s a vertical log, so it\'s a vertical sign. She was very clear: no misspellings.',
+ {name:'"WELCOME" Sign',k:'Order 3 · For a lady who "wants it rustic"',time:85,desc:'It\'s a vertical log, so it\'s a vertical sign. She was very clear: no misspellings.',
   text:'WELCOME'},
- {name:'Life-Size Phoebe',k:'Order 4 · Requested by Kimmy',time:44,desc:'Phoebe, sitting, floppy ears and all. Kimmy asked for "accurate." The chunk is accurate.',
+ {name:'Life-Size Phoebe',k:'Order 4 · Requested by Kimmy',time:80,desc:'Phoebe, sitting, floppy ears and all. Kimmy asked for "accurate." The chunk is accurate.',
   path:c=>{E(c,.5,.22,.16,.14);E(c,.3,.28,.06,.13);E(c,.7,.28,.06,.13);E(c,.5,.36,.09,.06);E(c,.5,.64,.34,.29);c.rect(.33,.62,.1,.32);c.rect(.57,.62,.1,.32);E(c,.38,.94,.09,.04);E(c,.62,.94,.09,.04)}},
- {name:'Karen\'s Custom Order',k:'Order 5 · The most important client',time:48,desc:'A heart with "K + L" carved into it. Carve out the letters too. No pressure. (All the pressure.)',
+ {name:'Karen\'s Custom Order',k:'Order 5 · The most important client',time:90,desc:'A heart with "K + L" carved into it. Carve out the letters too. No pressure. (All the pressure.)',
   heart:'K + L'}
 ];
 const JUDGE_GREAT=['"I wept. Openly. At a county fair."','"I tried to buy it. He said no. Respect."','"That\'s going in the brochure next year."','"Those cuts are so clean, I want to check the chain."'];
@@ -148,7 +148,7 @@ function build(){const p=PIECES[idx],g=geo(),cols=Math.floor(g.w/g.cs),rows=Math
         let k=false;const ix=c-ox,iy=r-oy;if(ix>=0&&iy>=0&&ix<iw&&iy<ih){const px=Math.floor((ix+.5)*4),py=Math.floor((iy+.5)*4);k=m[(py*mw+px)*4+3]>100}
     const bark=c===0||c===cols-1||r===0;const grain=Math.sin(c*.9+Math.sin(r*.15)*3)*.5+.5;
     cells.push({x:g.x+c*g.cs,y:g.y+r*g.cs,on:true,keep:k,col:bark?`hsl(25,${35+grain*10}%,${20+grain*8}%)`:`hsl(32,${55+grain*10}%,${62+grain*10}%)`});if(k)keep++;else rem++}
-  G={p,cells,rem,keep,cut:0,gouge:0,t:p.time*Math.pow(.88,lap),on:false,cur:null,down:false,dust:[],g,pts:0,gw:0,warnT:0}}
+  G={p,cells,rem,keep,cut:0,gouge:0,t:p.time*Math.pow(.93,lap),on:false,cur:null,down:false,dust:[],g,pts:0,gw:0,warnT:0}}
 function hud(){if(!G)return;$('hTime').textContent=Math.max(0,Math.ceil(G.t));$('hClear').textContent=Math.round(100*G.cut/Math.max(1,G.rem))+'%';$('hGouge').textContent=G.gouge;$('hPts').textContent=total.toLocaleString()}
 function intro(){build();const p=G.p;$('iK').textContent=p.k+(lap?` · Fair #${lap+1}`:'');$('iName').textContent=p.name;$('iDesc').textContent=p.desc+` You have ${Math.ceil(G.t)} seconds.`;$('intro').classList.add('on');hud()}
 function begin(){if(!G)return;audio();size();build();G.on=true;$('intro').classList.remove('on');sPull();setTimeout(sawOn,350)}
@@ -198,7 +198,7 @@ function ribbon(color,label){$('ribbon').innerHTML=`<path d="M38 70 L24 126 L42 
   <text x="55" y="44" text-anchor="middle" font-family="Alfa Slab One,serif" font-size="${label.length>4?8:13}" fill="#fff">${label}</text><text x="55" y="58" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="8" fill="#fff">COUNTY FAIR</text>`}
 function finish(){if(!G.on)return;G.on=false;up();sawOff();
   const clear=G.cut/Math.max(1,G.rem),intact=1-G.gouge/Math.max(1,G.keep),q=Math.round(100*clear*intact*intact);
-  const tb=clear>=.85?Math.round(G.t*3):0;const pts=q*10+tb;total+=pts;let title,col,lab,list=[];
+  const tb=clear>=.85?Math.round(G.t*2):0;const pts=q*10+tb;total+=pts;let title,col,lab,list=[];
   if(q>=88){title='Blue Ribbon! Best in Show';col='#1f5fa8';lab='1st';list=[pick(JUDGE_GREAT),pick(JUDGE_GREAT)]}
   else if(q>=75){title='Red Ribbon. Second place!';col='#c0392b';lab='2nd';list=[pick(JUDGE_OK),intact<.92?pick(JUDGE_GOUGE):pick(JUDGE_GREAT)]}
   else if(q>=55){title='White Ribbon. Third place';col='#9aa3a9';lab='3rd';list=[intact<.85?pick(JUDGE_GOUGE):pick(JUDGE_LOG),pick(JUDGE_OK)]}
