@@ -94,5 +94,17 @@
     "titleColor": "#5a3b22",
     "titleFont": "Alfa Slab One",
     "button": "#f07c1e"
+  },
+  {
+    "id": "pipe-dream",
+    "title": "Pipe Dream",
+    "href": "/pipe-dream/",
+    "art": "art/pipe-dream.svg",
+    "blurb": "Lay pipe from the valve before the water's turned on, and don't leave an open end. Between jobs, the journeyman wants fittings, fast. Union strong.",
+    "bg": "#ffc928",
+    "ink": "#1b2430",
+    "titleColor": "#1d4f8c",
+    "titleFont": "Oswald",
+    "button": "#1d4f8c"
   }
 ]

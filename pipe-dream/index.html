@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pipe Dream</title>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: jobsite banter, foreman bark, union pride
+   IDEA: a mechanical room floor plan on a blueprint, with a gang box of fittings beside it
+   PICTURE: the blueprint grid with steel pipe and flowing water is the board
+   COLOUR and TYPE: blueprint blue, steel grey, safety yellow, water cyan, weld spark orange; Oswald + Nunito
+   LAYOUT: title, HUD, gang box queue, board, buttons; job cards and the gang box rush */
+:root{color-scheme:light dark;--bg:light-dark(#e9edf2,#12161c);--ink:light-dark(#1b2430,#e8eef5);--panel:light-dark(#fff,#1d2530);--soft:light-dark(#5b6878,#a1afbf);--bp:#1d4f8c;--bp2:#2a64a8;--steel:#9aa6b2;--yel:#ffc928;--water:#3fc3ff;--spark:#ff8a1e;--red:#d63a2f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:540px;margin:0 auto;padding:14px 10px 32px}
+h1,h2{font-family:Oswald,Impact,sans-serif;font-weight:700;line-height:1.05;margin:0;text-transform:uppercase}
+h1{font-size:clamp(38px,11vw,54px);text-align:center;color:var(--bp);letter-spacing:1px;text-shadow:3px 3px 0 var(--yel)}
+.sub{text-align:center;color:var(--soft);font-weight:700;margin:2px 0 10px}
+.hud{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}
+.hud div{background:var(--panel);border-radius:10px;padding:4px;text-align:center}
+.hud b{display:block;font:700 20px Oswald,sans-serif;white-space:nowrap}
+.hud span{font-size:12px;color:var(--soft);font-weight:800}
+.wu{color:var(--red);letter-spacing:2px}
+.tray{display:flex;align-items:center;gap:8px;background:#3a3f46;border:3px solid var(--yel);border-radius:12px;padding:6px 8px;margin-bottom:8px}
+.tray .lbl{font:700 13px Oswald,sans-serif;color:var(--yel);text-transform:uppercase;line-height:1.1;flex:none;width:52px}
+.tray canvas{flex:1;height:52px;min-width:0}
+.arena{position:relative;aspect-ratio:7/9;max-height:62vh;margin:0 auto;border-radius:14px;overflow:hidden;border:5px solid var(--bp);background:var(--bp);touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.arena canvas{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.btn{font:700 17px Oswald,sans-serif;text-transform:uppercase;min-height:48px;padding:8px 16px;border-radius:12px;border:0;background:var(--yel);color:#1b2430;cursor:pointer;box-shadow:0 4px 0 #b88c0c}
+.btn.alt{background:var(--bp);color:#fff;box-shadow:0 4px 0 #0f2f57}
+.btn:focus-visible{outline:3px solid var(--water);outline-offset:3px}
+.btn:disabled{opacity:.5}
+.toast{position:absolute;left:8px;right:8px;top:8px;background:#1b2430ee;color:#fff;border-radius:10px;padding:8px 10px;font-weight:800;font-size:15px;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none;z-index:3}
+.toast.on{opacity:1}.toast.hot{background:#b3261eee}
+.ov{position:fixed;inset:0;z-index:10;display:none;place-items:center;background:#12161cc0;padding:14px;overflow:auto}
+.ov.on{display:grid}
+.card{background:var(--panel);color:var(--ink);border-radius:16px;padding:18px;max-width:380px;width:100%;border:5px solid var(--yel);text-align:center}
+.card h2{font-size:30px;color:var(--bp)}
+.card .k{font:700 14px Oswald,sans-serif;text-transform:uppercase;color:var(--spark)}
+.card p{margin:8px 0}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.stats div{background:var(--bg);border-radius:10px;padding:6px}
+.stats b{display:block;font:700 20px Oswald,sans-serif}
+.stats span{font-size:12px;color:var(--soft);font-weight:800}
+.call{font:700 clamp(28px,9vw,40px) Oswald,sans-serif;text-transform:uppercase;color:var(--red);margin:4px 0;min-height:1.2em}
+.bins{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.bin{background:#3a3f46;border:3px solid #22262b;border-radius:12px;padding:6px 4px;color:#fff;font:700 13px Oswald,sans-serif;text-transform:uppercase;cursor:pointer;min-height:86px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.bin svg{width:48px;height:48px}
+.bin.ok{border-color:#3ccf6e;background:#235c37}.bin.bad{border-color:var(--red);background:#6b1f1a}
+.bin:focus-visible{outline:3px solid var(--yel)}
+.rushbar{height:8px;border-radius:4px;background:var(--bg);overflow:hidden}.rushbar i{display:block;height:100%;background:var(--spark)}
+.how{font-size:15px;color:var(--soft);text-align:center;margin:10px 4px 0}
+.back{display:block;text-align:center;margin-top:10px;color:var(--bp);font-weight:800}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>Pipe Dream</h1>
+  <p class="sub">Local 707 · Pipefitters &amp; Welders · Union strong</p>
+  <div class="hud">
+    <div><b id="hScore">0</b><span>Score</span></div>
+    <div><b id="hJob">1</b><span>Job</span></div>
+    <div><b id="hLen">0/10</b><span>Pipe run</span></div>
+    <div><b class="wu" id="hWU">○○○</b><span>Write-ups</span></div>
+  </div>
+  <div class="tray"><span class="lbl">Gang<br>box</span><canvas id="tray" aria-label="Next fittings"></canvas></div>
+  <div class="arena" id="arena">
+    <canvas id="cv" aria-label="Pipe board. Tap a square to place the next fitting."></canvas>
+    <div class="toast" id="toast" aria-live="polite"></div>
+  </div>
+  <div class="row">
+    <button class="btn alt" id="valve">Open the valve</button>
+    <button class="btn" id="clock" disabled>Water in 0s</button>
+  </div>
+  <p class="how">Tap a square to drop in the next fitting from the gang box (the first one, left). Tap a placed pipe to swap it out, if the water hasn't reached it yet. Build a run at least as long as the goal before the water finds an open end.</p>
+  <a class="back" href="/">← Back to Dad's Arcade</a>
+</main>
+
+<div class="ov on" id="intro"><div class="card">
+  <p class="k" id="iK">Monday, 6:00 AM · Coffee in hand</p>
+  <h2 id="iT">Clock In</h2>
+  <p id="iD">Lay pipe from the valve before the water's turned on. Hit the run length the foreman wants, and don't leave an open end. Every joint gets a weld spark when the water passes through. Between jobs, the journeyman will want fittings, fast.</p>
+  <button class="btn" id="go">Hard hat on</button>
+</div></div>
+<div class="ov" id="res"><div class="card">
+  <p class="k" id="rK"></p>
+  <h2 id="rT"></h2>
+  <p id="rD"></p>
+  <div class="stats" id="rS"></div>
+  <div id="board"></div>
+  <button class="btn" id="rNext"></button>
+</div></div>
+<div class="ov" id="rush"><div class="card">
+  <p class="k">Break time is over · Gang Box Rush</p>
+  <p style="margin:2px 0;font-weight:800">The journeyman's yelling for:</p>
+  <div class="call" id="call">Ready?</div>
+  <div class="rushbar"><i id="rushT"></i></div>
+  <div class="bins" id="bins"></div>
+  <p id="rushMsg" style="font-weight:800;min-height:1.5em"></p>
+</div></div>
+
+<script src="/scores.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d'),tc=$('tray'),tctx=tc.getContext('2d');
+const COLS=7,ROWS=9,N=0,E=1,S=2,Wd=3,DX=[0,1,0,-1],DY=[-1,0,1,0],OPP=d=>(d+2)%4;
+const PIECES={h:[E,Wd],v:[N,S],ne:[N,E],nw:[N,Wd],se:[S,E],sw:[S,Wd],x:[N,E,S,Wd]};
+const BAG=['h','h','v','v','ne','nw','se','sw','ne','nw','se','sw','x'];
+const JOBS=['Boiler room at the hospital. Foreman says "easy money."','School basement. The janitor is watching you. Judging.','Brewery job. Do NOT cross the beer line with the drain line.','Fire sprinkler retrofit. The sprinkler fitters are watching. Make the Local proud.','Saturday overtime at the power plant. Time and a half. Worth it.','Sunday, double time. Nobody else wanted it. You love money.','Data center chilled water. The IT guys keep asking if it\'s "the cloud."'];
+const PASS=['Passed inspection. Coffee\'s on the foreman.','Tight. Not a drip. Union-made.','Inspector signed off without even squinting. Legendary.','The general contractor nodded at you. That\'s basically a hug.'];
+const FAIL=['"Who signed off on this?!" Leak in the mechanical room.','Water everywhere. The electricians are laughing. Never let the electricians laugh.','Leak! The GC is taking pictures for "documentation."','The foreman just said your full name. Middle name too.'];
+const SHORT='Watertight, but the foreman wanted a longer run. "We bill by the foot, kid."';
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+
+const hapL=document.createElement('label'),hapI=document.createElement('input');hapI.type='checkbox';hapI.setAttribute('switch','');hapL.append(hapI);hapL.style.cssText='position:fixed;left:-9999px;opacity:0;pointer-events:none';hapL.setAttribute('aria-hidden','true');document.body.append(hapL);
+function haptic(p){try{if(navigator.vibrate&&navigator.vibrate(p))return}catch(e){}const n=Array.isArray(p)?Math.ceil(p.length/2):1;for(let i=0;i<n;i++)setTimeout(()=>{try{hapL.click()}catch(e){}},i*90)}
+let AC=null;
+function audio(){try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}}
+function tone(f,d,type,v,w=0,f2){if(!AC)return;try{const o=AC.createOscillator(),g=AC.createGain(),s=AC.currentTime+w;o.type=type;o.frequency.setValueAtTime(f,s);if(f2)o.frequency.exponentialRampToValueAtTime(f2,s+d);g.gain.setValueAtTime(v,s);g.gain.exponentialRampToValueAtTime(.001,s+d);o.connect(g).connect(AC.destination);o.start(s);o.stop(s+d)}catch(e){}}
+const sClank=()=>{tone(520,.06,'square',.1);tone(1300,.05,'triangle',.06,.02)},sWeld=()=>tone(2200,.08,'sawtooth',.04,0,900),sWhistle=()=>{tone(1500,.5,'sine',.15,0,1700)},sLeak=()=>{for(let i=0;i<5;i++)tone(300+Math.random()*200,.15,'sawtooth',.08,i*.06,100)},sGood=()=>{tone(660,.1,'triangle',.15);tone(990,.2,'triangle',.15,.08)},sBad=()=>tone(160,.25,'square',.12);
+
+let W=0,H=0,TW=0,TH=0;
+function size(){const r=devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=W*r;cv.height=H*r;ctx.setTransform(r,0,0,r,0,0);TW=tc.clientWidth;TH=tc.clientHeight;tc.width=TW*r;tc.height=TH*r;tctx.setTransform(r,0,0,r,0,0)}
+const ro=new ResizeObserver(size);ro.observe(cv);ro.observe(tc);size();
+
+let G,toastT=0,last=0;
+function newGame(){G={score:0,job:0,wu:0,total:0};newJob()}
+function newJob(){const j=G.job;const grid=[];for(let y=0;y<ROWS;y++){grid.push([]);for(let x=0;x<COLS;x++)grid[y].push(null)}
+  let sx,sy,sd;do{sx=1+Math.floor(Math.random()*(COLS-2));sy=1+Math.floor(Math.random()*(ROWS-2));sd=Math.floor(Math.random()*4)}while(!inB(sx+DX[sd],sy+DY[sd]));
+  grid[sy][sx]={t:'src',d:sd,fill:1};
+  const nObs=Math.min(8,1+j);for(let i=0;i<nObs;i++){let x,y,tries=0;do{x=Math.floor(Math.random()*COLS);y=Math.floor(Math.random()*ROWS);tries++}while(tries<50&&(grid[y][x]||Math.abs(x-sx)+Math.abs(y-sy)<2));if(!grid[y][x])grid[y][x]={t:'obs'}}
+  Object.assign(G,{grid,sx,sy,sd,queue:Array.from({length:5},()=>pick(BAG)),wait:Math.max(9,20-j*1.6),flowing:false,speed:Math.max(.42,1.05-j*.08),goal:Math.min(26,9+j*2),len:0,flow:{x:sx,y:sy,from:-1,to:sd,p:0},sparks:[],done:false,leak:null,on:true,early:false});
+  hud();drawTray()}
+const inB=(x,y)=>x>=0&&y>=0&&x<COLS&&y<ROWS;
+function hud(){$('hScore').textContent=G.score.toLocaleString();$('hJob').textContent=G.job+1;$('hLen').textContent=`${G.len}/${G.goal}`;$('hWU').textContent='●'.repeat(G.wu)+'○'.repeat(Math.max(0,3-G.wu));
+  $('clock').textContent=G.flowing?'Water\'s on!':`Water in ${Math.ceil(G.wait)}s`;$('valve').disabled=G.flowing||!G.on}
+function toast(s,hot){const t=$('toast');t.textContent=s;t.classList.toggle('hot',!!hot);t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),hot?2400:1400)}
+
+cv.addEventListener('pointerdown',e=>{if(!G||!G.on)return;audio();const b=cv.getBoundingClientRect(),cs=b.width/COLS,x=Math.floor((e.clientX-b.left)/cs),y=Math.floor((e.clientY-b.top)/cs);if(!inB(x,y))return;
+  const c=G.grid[y][x];if(c&&(c.t==='src'||c.t==='obs')){if(c.t==='obs')toast('That\'s the electricians\' conduit. Don\'t touch it. They\'ll cry.');return}
+  if(c&&c.fill>0){toast('Water\'s already in that one!',true);sBad();return}
+  if(c){G.score=Math.max(0,G.score-5);toast('Rework: -5. The foreman sighed loudly.')}
+  G.grid[y][x]={t:G.queue.shift(),fill:0,fill2:0};G.queue.push(pick(BAG));sClank();haptic(10);drawTray();hud()});
+$('valve').addEventListener('click',()=>{if(!G||G.flowing||!G.on)return;audio();G.score+=Math.ceil(G.wait)*3;G.early=true;startFlow('Valve open early! +'+Math.ceil(G.wait)*3+' hustle bonus')});
+function startFlow(msg){G.flowing=true;G.wait=0;sWhistle();toast(msg);hud()}
+
+function update(dt){if(!G||!G.on)return;
+  if(!G.flowing){G.wait-=dt;if(G.wait<=0)startFlow(Math.random()<.5?'Lunch whistle blew 10 seconds early. Water\'s on!':'Water\'s on! Here it comes.');hud();return}
+  const f=G.flow;f.p+=dt/G.speed;
+  if(f.p>=1){const nx=f.x+DX[f.to],ny=f.y+DY[f.to];
+    if(!inB(nx,ny))return leak(f.x,f.y,f.to);
+    const c=G.grid[ny][nx],ent=OPP(f.to);
+    if(!c||c.t==='obs'||c.t==='src'||!PIECES[c.t].includes(ent))return leak(f.x,f.y,f.to);
+    let out;if(c.t==='x'){out=OPP(ent);const vert=ent===N||ent===S;if(vert?c.fv:c.fh)return leak(f.x,f.y,f.to);if(vert)c.fv=1;else c.fh=1;if(c.fv&&c.fh){G.score+=50;toast('Crossover! +50')}}
+    else{if(c.fill)return leak(f.x,f.y,f.to);out=PIECES[c.t].find(d=>d!==ent)}
+    c.fill=1;c.segs=c.segs||[];c.segs.push([ent,out]);G.len++;G.score+=10;
+    Object.assign(f,{x:nx,y:ny,from:ent,to:out,p:0});
+    const cs=W/COLS;for(let i=0;i<10;i++)G.sparks.push({x:(nx+.5+DX[ent]*.5)*cs,y:(ny+.5+DY[ent]*.5)*cs,vx:(Math.random()-.5)*160,vy:(Math.random()-.8)*160,l:.5});sWeld();hud()}
+  for(const s of G.sparks){s.x+=s.vx*dt;s.y+=s.vy*dt;s.vy+=400*dt;s.l-=dt}G.sparks=G.sparks.filter(s=>s.l>0)}
+function leak(x,y,d){G.on=false;G.leak={x,y,d,t:performance.now()};const ok=G.len>=G.goal;
+  if(ok){sGood();G.score+=100*(G.job+1);haptic([30,50,30])}else{sLeak();G.wu++;haptic([90,50,90,50,220])}
+  hud();setTimeout(()=>result(ok),1100)}
+function result(ok){const over=G.wu>=3;
+  $('rK').textContent=`Job ${G.job+1} · ${ok?'Passed':'Write-up'}`;
+  $('rT').textContent=over?'Called into the office':ok?'Inspection passed!':'Write-up!';
+  $('rD').textContent=over?'Three write-ups. The business agent says you\'re a good kid, just "take a week." Your seat at the hall is safe. Your pride is not.':ok?pick(PASS):(G.len>=G.goal*.75&&Math.random()<.5?SHORT:pick(FAIL));
+  $('rS').innerHTML=[[G.len,'Feet of pipe'],[G.goal,'Goal'],[G.score.toLocaleString(),'Score']].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
+  $('board').innerHTML='';
+  if(over){if(window.Arcade)Arcade.board($('board'),'pipe-dream',G.score,'job '+(G.job+1),G.score.toLocaleString());$('rNext').textContent='Back to the hall (new game)';$('rNext').onclick=()=>{$('res').classList.remove('on');newGame()}}
+  else{$('rNext').textContent=ok?'Break time →':'Next job';$('rNext').onclick=()=>{$('res').classList.remove('on');if(ok)rush();else{G.job++;intro()}}}
+  $('res').classList.add('on')}
+function intro(){newJob();$('iK').textContent=`Job ${G.job+1}`+(G.job>=4?' · Overtime':'');$('iT').textContent=`Run: ${G.goal} feet`;$('iD').textContent=JOBS[G.job%JOBS.length]+` You have ${Math.ceil(G.wait)} seconds before the water's turned on.`;$('go').textContent='Let\'s go';G.on=false;$('intro').classList.add('on')}
+$('go').addEventListener('click',()=>{audio();size();$('intro').classList.remove('on');if(!G)newGame();G.on=true;hud()});
+
+// ---------- Gang Box Rush ----------
+const FIT=[
+ {k:'90',label:'90° Elbow',calls:['Gimme a ninety!','NINETY! Ninety-degree!','Ell! A ninety!'],svg:'<path d="M12 40 V20 Q12 12 20 12 H40" stroke="#c9d2db" stroke-width="10" fill="none"/><path d="M6 40 H18 M40 6 V18" stroke="#8a96a2" stroke-width="4"/>'},
+ {k:'45',label:'45° Elbow',calls:['Forty-five!','Hand me a forty-five!','Forty-five, apprentice!'],svg:'<path d="M10 40 L22 28 L42 22" stroke="#c9d2db" stroke-width="10" fill="none" stroke-linejoin="round"/><path d="M5 35 L15 45 M40 15 L44 29" stroke="#8a96a2" stroke-width="4"/>'},
+ {k:'tee',label:'Tee',calls:['Tee! Tee! TEE!','I need a tee!','Tee, and make it quick!'],svg:'<path d="M6 18 H42 M24 18 V42" stroke="#c9d2db" stroke-width="10" fill="none"/><path d="M6 12 V24 M42 12 V24 M18 42 H30" stroke="#8a96a2" stroke-width="4"/>'},
+ {k:'coup',label:'Coupling',calls:['Coupling!','Toss me a coupling!','Coupling, coupling, coupling!'],svg:'<rect x="10" y="16" width="28" height="16" rx="3" fill="#c9d2db"/><path d="M24 14 V34" stroke="#8a96a2" stroke-width="3"/>'},
+ {k:'union',label:'Union',calls:['UNION!','Union! (Solidarity.)','Grab me a union!'],svg:'<rect x="4" y="18" width="40" height="12" fill="#c9d2db"/><path d="M18 12 L30 12 L34 24 L30 36 L18 36 L14 24Z" fill="#8a96a2"/>'},
+ {k:'cap',label:'Cap',calls:['Cap it!','Gimme a cap!','Cap! Before it drips!'],svg:'<path d="M8 18 H30 Q40 18 40 24 Q40 30 30 30 H8Z" fill="#c9d2db"/><path d="M8 14 V34" stroke="#8a96a2" stroke-width="4"/>'}
+];
+const RIGHT=['Atta kid.','Good hands.','He nodded. That\'s huge.','Fast! The hall\'s gonna hear about this.'];
+const WRONG=['Wrong one. He gave you The Look. 😐','"Is that a tee? Is THAT a tee?" The Look. 😐','He stared at you. For a long time. 😐'];
+let R=null;
+function rush(){R={t:15,len:15,want:null,hits:0,miss:0,on:true,lock:0};$('rushMsg').textContent='';$('rush').classList.add('on');nextCall()}
+function nextCall(){const f=pick(FIT.filter(x=>!R.want||x.k!==R.want.k));R.want=f;$('call').textContent=pick(f.calls);
+  const order=[...FIT].sort(()=>Math.random()-.5);
+  $('bins').innerHTML=order.map(x=>`<button class="bin" data-k="${x.k}" aria-label="${x.label}"><svg viewBox="0 0 48 48" aria-hidden="true">${x.svg}</svg><span>${x.label}</span></button>`).join('')}
+$('bins').addEventListener('click',e=>{const b=e.target.closest('.bin');if(!b||!R||!R.on||performance.now()<R.lock)return;audio();
+  if(b.dataset.k===R.want.k){R.hits++;G.score+=25;b.classList.add('ok');sGood();haptic(15);$('rushMsg').textContent='+25 · '+pick(RIGHT);R.lock=performance.now()+180;setTimeout(()=>{if(R&&R.on)nextCall()},180)}
+  else{R.miss++;G.score=Math.max(0,G.score-10);b.classList.add('bad');sBad();haptic([60,30,60]);$('rushMsg').textContent='-10 · '+pick(WRONG);R.lock=performance.now()+500}hud()});
+function rushTick(dt){if(!R||!R.on)return;R.t-=dt;$('rushT').style.width=Math.max(0,100*R.t/R.len)+'%';
+  if(R.t<=0){R.on=false;$('call').textContent='Break\'s over!';$('rushMsg').textContent=`${R.hits} fittings handed over${R.miss?`, ${R.miss} Looks received`:''}. ${R.hits>=12?'The journeyman says you can ride with him tomorrow.':R.hits>=7?'Solid apprentice work.':'He\'s getting his own fittings now. Ouch.'}`;
+    setTimeout(()=>{$('rush').classList.remove('on');G.job++;intro()},2200)}}
+
+// ---------- drawing ----------
+function pipePath(c,cs,x0,y0,ents,col,w){c.strokeStyle=col;c.lineWidth=w;c.lineCap='butt';c.beginPath();
+  const cx=x0+cs/2,cy=y0+cs/2;for(const d of ents){c.moveTo(cx,cy);c.lineTo(cx+DX[d]*cs/2,cy+DY[d]*cs/2)}c.stroke();
+  c.fillStyle=col;c.beginPath();c.arc(cx,cy,w/2,0,7);c.fill()}
+function drawPiece(c,t,x0,y0,cs){const dirs=PIECES[t];pipePath(c,cs,x0,y0,dirs,'#5d6772',cs*.42);pipePath(c,cs,x0,y0,dirs,'#aeb8c3',cs*.34);
+  c.strokeStyle='#ffffff55';c.lineWidth=cs*.06;c.beginPath();const cx=x0+cs/2,cy=y0+cs/2;for(const d of dirs){c.moveTo(cx-DY[d]*cs*.08,cy+DX[d]*cs*.08);c.lineTo(cx+DX[d]*cs/2-DY[d]*cs*.08,cy+DY[d]*cs/2+DX[d]*cs*.08)}c.stroke();
+  c.fillStyle='#4a535d';for(const d of dirs){const ex=cx+DX[d]*cs*.46,ey=cy+DY[d]*cs*.46;c.save();c.translate(ex,ey);c.rotate(d*Math.PI/2);c.fillRect(-cs*.25,-cs*.04,cs*.5,cs*.08);c.restore()}}
+function draw(now){if(!W||!G)return;const cs=W/COLS;ctx.fillStyle='#1d4f8c';ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='#ffffff22';ctx.lineWidth=1;for(let x=0;x<=COLS;x++){ctx.beginPath();ctx.moveTo(x*cs,0);ctx.lineTo(x*cs,H);ctx.stroke()}for(let y=0;y<=ROWS;y++){ctx.beginPath();ctx.moveTo(0,y*cs);ctx.lineTo(W,y*cs);ctx.stroke()}
+  ctx.strokeStyle='#ffffff10';for(let x=0;x<=COLS*4;x++){ctx.beginPath();ctx.moveTo(x*cs/4,0);ctx.lineTo(x*cs/4,H);ctx.stroke()}for(let y=0;y<=ROWS*4;y++){ctx.beginPath();ctx.moveTo(0,y*cs/4);ctx.lineTo(W,y*cs/4);ctx.stroke()}
+  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){const c=G.grid[y][x];if(!c)continue;const x0=x*cs,y0=y*cs;
+    if(c.t==='obs'){ctx.fillStyle='#2b3440';ctx.fillRect(x0+2,y0+2,cs-4,cs-4);ctx.strokeStyle='#ffc928';ctx.lineWidth=cs*.12;ctx.beginPath();ctx.moveTo(x0,y0+cs*.3);ctx.lineTo(x0+cs,y0+cs*.3);ctx.moveTo(x0,y0+cs*.7);ctx.lineTo(x0+cs,y0+cs*.7);ctx.stroke();ctx.fillStyle='#ffc928';ctx.font=`800 ${cs*.17}px Nunito,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('CONDUIT',x0+cs/2,y0+cs/2);continue}
+    if(c.t==='src'){ctx.fillStyle='#c62828';ctx.beginPath();ctx.arc(x0+cs/2,y0+cs/2,cs*.38,0,7);ctx.fill();pipePath(ctx,cs,x0,y0,[c.d],'#aeb8c3',cs*.34);ctx.fillStyle='#ff5252';ctx.beginPath();ctx.arc(x0+cs/2,y0+cs/2,cs*.24,0,7);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=cs*.06;ctx.beginPath();ctx.moveTo(x0+cs*.32,y0+cs/2);ctx.lineTo(x0+cs*.68,y0+cs/2);ctx.moveTo(x0+cs/2,y0+cs*.32);ctx.lineTo(x0+cs/2,y0+cs*.68);ctx.stroke();continue}
+    drawPiece(ctx,c.t,x0,y0,cs);
+    if(c.segs)for(const[a,b]of c.segs)pipePath(ctx,cs,x0,y0,[a,b],'#3fc3ff',cs*.2)}
+  const f=G.flow;if(G.flowing&&!G.leak){const x0=f.x*cs,y0=f.y*cs,cx=x0+cs/2,cy=y0+cs/2;ctx.strokeStyle='#3fc3ff';ctx.lineWidth=cs*.2;ctx.lineCap='round';ctx.beginPath();
+    if(f.from<0){ctx.moveTo(cx,cy);ctx.lineTo(cx+DX[f.to]*cs/2*Math.min(1,f.p),cy+DY[f.to]*cs/2*Math.min(1,f.p))}
+    else{const p=Math.min(1,f.p);ctx.moveTo(cx+DX[f.from]*cs/2,cy+DY[f.from]*cs/2);if(p<.5){ctx.lineTo(cx+DX[f.from]*cs/2*(1-p*2),cy+DY[f.from]*cs/2*(1-p*2))}else{ctx.lineTo(cx,cy);ctx.lineTo(cx+DX[f.to]*cs/2*(p*2-1),cy+DY[f.to]*cs/2*(p*2-1))}}ctx.stroke();ctx.lineCap='butt'}
+  if(G.leak){const L=G.leak,a=Math.max(.05,Math.min(1,(now-L.t)/900)),ex=(L.x+.5+DX[L.d]*.5)*cs,ey=(L.y+.5+DY[L.d]*.5)*cs;ctx.fillStyle=`rgba(63,195,255,${.35+.35*a})`;for(let i=0;i<14;i++){const ang=i/14*Math.PI*2+now/300;ctx.beginPath();ctx.arc(ex+Math.cos(ang)*cs*.6*a,ey+Math.sin(ang)*cs*.6*a,cs*.12,0,7);ctx.fill()}ctx.beginPath();ctx.ellipse(ex,ey,cs*a,cs*.6*a,0,0,7);ctx.fill()}
+  for(const s of G.sparks){ctx.fillStyle=s.l>.25?'#fff3b0':'#ff8a1e';ctx.fillRect(s.x,s.y,3,3)}
+  if(!G.flowing&&G.on){ctx.fillStyle='#ffffffcc';ctx.font=`700 ${cs*.32}px Oswald,sans-serif`;ctx.textAlign='center';ctx.textBaseline='top';ctx.fillText(`WATER ON IN ${Math.ceil(G.wait)}`,W/2,4)}}
+function drawTray(){if(!TW||!G)return;tctx.clearRect(0,0,TW,TH);const cs=Math.min(TH,TW/5.4);for(let i=0;i<G.queue.length;i++){const x0=i*cs*1.08,y0=(TH-cs)/2;
+  tctx.fillStyle=i===0?'#ffc92855':'#ffffff10';tctx.fillRect(x0,y0,cs,cs);if(i===0){tctx.strokeStyle='#ffc928';tctx.lineWidth=3;tctx.strokeRect(x0+1.5,y0+1.5,cs-3,cs-3)}drawPiece(tctx,G.queue[i],x0,y0,cs)}}
+function loop(now){const dt=Math.min(.05,(now-(last||now))/1000);last=now;update(dt);rushTick(dt);draw(now);requestAnimationFrame(loop)}
+const ro2=new ResizeObserver(()=>{size();drawTray()});ro2.observe(tc);
+newGame();G.on=false;requestAnimationFrame(loop);
+}
+</script>
+<div id="upd" role="status" style="display:none;position:fixed;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));z-index:50;background:#1b1f23;color:#fff;border-radius:14px;padding:10px 14px;font:800 15px Nunito,system-ui,sans-serif;align-items:center;gap:10px;box-shadow:0 6px 20px #0006">
+<span style="flex:1">A new version of this game is ready.</span>
+<button id="updBtn" style="min-height:44px;padding:6px 16px;border:0;border-radius:10px;background:#ffd400;color:#1b1f23;font:800 15px Nunito,sans-serif;cursor:pointer">Update</button>
+</div>
+<script>
+{
+const hash=t=>{let x=0;for(let i=0;i<t.length;i++)x=(x*31+t.charCodeAt(i))|0;return x};
+const get=()=>fetch(location.pathname,{cache:'no-store'}).then(r=>r.ok?r.text():null).then(t=>t&&hash(t)).catch(()=>null);
+let base=null;get().then(v=>base=v);
+const check=()=>{if(base===null)return;get().then(v=>{if(v!==null&&v!==base)document.getElementById('upd').style.display='flex'})};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check()});
+addEventListener('pageshow',e=>{if(e.persisted)check()});
+document.getElementById('updBtn').addEventListener('click',()=>location.reload());
+}
+</script>
+</body>
+</html>
