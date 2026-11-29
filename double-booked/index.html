@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Double Booked</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: front-desk chaos, polite smile through gritted teeth
+   IDEA: a paper day-planner page with highlighter blocks and sticky-note requests
+   PICTURE: the day's schedule grid is the board, requests stack below like sticky notes
+   COLOUR and TYPE: planner paper, navy ink, highlighter yellow/pink/green/blue; Fredoka + Nunito
+   LAYOUT: title, HUD, schedule, request notes; start, end-of-day and game-over as cards */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f6,#151a24);--paper:light-dark(#fffdf7,#1f2633);--ink:light-dark(#1f2a44,#e9eef8);--soft:light-dark(#66708a,#9aa6bd);--line:light-dark(#d9dde6,#334055);--past:light-dark(#e4e6eb,#262d3a);--hl1:#fff176;--hl2:#ffb3d1;--hl3:#b9f6ca;--hl4:#a7d8ff;--red:#e03131;--rh:clamp(32px,5.4vh,42px)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:560px;margin:0 auto;padding:14px 10px 32px}
+h1,h2{font-family:Fredoka,Nunito,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,9vw,44px);text-align:center}
+h1 span{background:linear-gradient(transparent 55%,var(--hl2) 55%);padding:0 4px}
+.sub{text-align:center;color:var(--soft);font-weight:700;margin:2px 0 10px;font-size:15px}
+.hud{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}
+.hud div{background:var(--paper);border-radius:12px;padding:4px;text-align:center;border:1px solid var(--line)}
+.hud b{display:block;font:700 19px Fredoka,sans-serif;white-space:nowrap}
+.hud span{font-size:12px;color:var(--soft);font-weight:700}
+.strikes{color:var(--red);letter-spacing:2px}
+.game{position:relative}
+.sched{position:relative;display:grid;grid-template-columns:48px repeat(3,minmax(0,1fr));grid-template-rows:28px repeat(8,var(--rh));background:var(--paper);border:2px solid var(--ink);border-radius:14px;overflow:hidden}
+.sched .hd{font:700 13px Fredoka,sans-serif;display:grid;place-items:center;border-bottom:2px solid var(--ink);background:var(--paper);white-space:nowrap;overflow:hidden}
+.sched .tm{font-size:12px;font-weight:800;color:var(--soft);display:flex;justify-content:flex-end;padding:2px 6px 0 0;border-top:1px solid var(--line);white-space:nowrap}
+.cell{border:0;border-top:1px solid var(--line);border-left:1px dashed var(--line);background:transparent;padding:0;cursor:pointer;font:inherit;color:inherit}
+.cell.ok{background:#3ccf6e22;box-shadow:inset 0 0 0 2px #3ccf6e88}
+.cell:focus-visible{outline:3px solid var(--hl4);outline-offset:-3px}
+.past{position:absolute;left:0;right:0;top:28px;background:var(--past);opacity:.75;pointer-events:none;z-index:1}
+.now{position:absolute;left:0;right:0;height:2px;background:var(--red);pointer-events:none;z-index:3}
+.now::before{content:"";position:absolute;left:42px;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--red)}
+.appt{z-index:2;margin:2px 3px;border-radius:8px;padding:2px 6px;font-size:12px;font-weight:800;color:#1f2a44;overflow:hidden;pointer-events:none;line-height:1.2;box-shadow:0 1px 0 #0002;display:flex;align-items:center;gap:4px}
+.appt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.queue{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px;min-height:120px}
+.note{position:relative;text-align:left;border:0;border-radius:4px 4px 14px 4px;padding:8px 8px 12px;font:inherit;color:#1f2a44;cursor:pointer;box-shadow:0 3px 6px #0002;transform:rotate(var(--r,0deg));min-height:104px}
+.note.sel{outline:4px solid var(--ink);outline-offset:2px;transform:rotate(0) scale(1.02)}
+.note:focus-visible{outline:4px solid var(--hl4)}
+.note .who{font:700 15px Fredoka,sans-serif;display:flex;gap:4px;align-items:center}
+.note .dur{margin-left:auto;font:800 11px Nunito,sans-serif;background:#1f2a4420;border-radius:6px;padding:1px 5px;white-space:nowrap}
+.note .ask{font-size:13px;font-weight:700;margin-top:3px;line-height:1.25}
+.note .pat{position:absolute;left:8px;right:8px;bottom:5px;height:4px;border-radius:2px;background:#1f2a4420;overflow:hidden}
+.note .pat i{display:block;height:100%;background:#1f2a44}
+.note .pat i.low{background:var(--red)}
+.decline{display:none;margin-top:6px;font:800 13px Nunito,sans-serif;min-height:36px;padding:4px 10px;border-radius:8px;border:2px solid #1f2a44;background:#fff8;color:#1f2a44;cursor:pointer}
+.note.sel .decline{display:inline-block}
+.empty{grid-column:1/-1;text-align:center;color:var(--soft);font-weight:700;align-self:center}
+.toast{position:absolute;left:8px;right:8px;top:36px;z-index:6;background:#1f2a44f0;color:#fff;border-radius:12px;padding:8px 12px;font-weight:800;font-size:15px;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
+.toast.on{opacity:1}.toast.hot{background:#c92a2af0}
+.alarm{position:absolute;inset:0;z-index:5;display:grid;place-items:center;pointer-events:none;opacity:0}
+.alarm.on{animation:al .9s ease-out}
+.alarm b{font:700 clamp(30px,10vw,48px) Fredoka,sans-serif;color:#fff;background:var(--red);padding:6px 16px;border-radius:12px;transform:rotate(-6deg)}
+@keyframes al{0%,60%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.alarm.on{animation:none;opacity:1}.note{transform:none}}
+.ov{position:fixed;inset:0;z-index:10;display:none;place-items:center;background:#1f2a44b0;padding:14px;overflow:auto}
+.ov.on{display:grid}
+.card{background:var(--paper);color:var(--ink);border-radius:18px;padding:20px;max-width:380px;width:100%;border:4px solid var(--ink);text-align:center;box-shadow:8px 8px 0 var(--hl2)}
+.card h2{font-size:28px}
+.card p{margin:8px 0}
+.btn{font:700 18px Fredoka,sans-serif;min-height:48px;padding:10px 22px;border-radius:12px;border:3px solid var(--ink);background:var(--hl1);color:#1f2a44;cursor:pointer;box-shadow:0 4px 0 var(--ink);margin-top:8px}
+.btn:focus-visible{outline:3px solid var(--hl4);outline-offset:3px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.stats div{background:var(--bg);border-radius:10px;padding:6px}
+.stats b{display:block;font:700 20px Fredoka,sans-serif}
+.stats span{font-size:12px;color:var(--soft);font-weight:700}
+.verdict{font-weight:800;background:var(--hl3);color:#1f2a44;border-radius:10px;padding:10px;margin:8px 0}
+.how{font-size:14px;color:var(--soft);text-align:center;margin:10px 4px 0}
+.back{display:block;text-align:center;margin-top:10px;color:var(--ink);font-weight:800}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1><span>Double Booked</span></h1>
+  <p class="sub">Front Desk · Online Scheduling · Please hold</p>
+  <div class="hud">
+    <div><b id="hScore">0</b><span>Score</span></div>
+    <div><b id="hDay">Mon</b><span>Day</span></div>
+    <div><b id="hClock">9:00</b><span>Clock</span></div>
+    <div><b class="strikes" id="hStrikes">○○○</b><span>Strikes</span></div>
+  </div>
+  <div class="game">
+    <div class="sched" id="sched"></div>
+    <div class="queue" id="queue" aria-live="polite"></div>
+    <div class="toast" id="toast" aria-live="polite"></div>
+    <div class="alarm" id="alarm"><b>DOUBLE BOOKED!</b></div>
+  </div>
+  <p class="how">Tap a request, then tap a start time. Read the fine print. Some requests are impossible, so decline those. The clock is running, and past slots can't be booked.</p>
+  <a class="back" href="/">← Back to Dad's Arcade</a>
+</main>
+
+<div class="ov on" id="intro"><div class="card">
+  <h2>Good morning!</h2>
+  <p>Three doctors, one calendar, and an inbox full of people who "just need a quick one."</p>
+  <p>Book every request into a slot that fits what they asked for. Don't overlap appointments. If a client waits too long, they leave a one-star review. Three strikes and HR wants a word.</p>
+  <button class="btn" id="go">Clock in</button>
+</div></div>
+<div class="ov" id="eod"><div class="card">
+  <h2 id="eTitle">5:00 PM!</h2>
+  <div class="stats" id="eStats"></div>
+  <p id="eLine"></p>
+  <button class="btn" id="eNext">Next day</button>
+</div></div>
+<div class="ov" id="over"><div class="card">
+  <h2>Clocked out</h2>
+  <p id="oWhy"></p>
+  <div class="stats" id="oStats"></div>
+  <div class="verdict" id="oVerdict"></div>
+  <div id="board"></div>
+  <button class="btn" id="again">Clock back in</button>
+</div></div>
+
+<script src="/scores.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const DOCS=['Dr. Patel','Dr. Kim','Dr. Ruiz'],HOURS=8,START=9,DAYS=['Mon','Tue','Wed','Thu','Fri'];
+const COLORS=['var(--hl1)','var(--hl2)','var(--hl3)','var(--hl4)'];
+const lab=h=>(h>12?h-12:h)+(h>=12?' PM':' AM');
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+
+// check(col,startHour,dur) returns an error message or null
+const T=[
+ {e:'🦷',n:'Gary',a:'Cleaning. Last one was "a while" ago.',d:2,c:()=>null},
+ {e:'👵',n:'Doris',a:'Not before 10, dear. My stories are on.',d:1,c:(c,h)=>h<10?'Doris said not before 10. Her stories are on!':null},
+ {e:'💪',n:'Chad',a:'After the gym, bro. So, afternoon.',d:1,c:(c,h)=>h<12?'Chad is still at the gym until noon.':null},
+ {e:'💅',n:'Brenda',a:'Mornings only, and only with Dr. Kim.',d:1,c:(c,h)=>c!==1?'Brenda only sees Dr. Kim.':h>=12?'Brenda said mornings only.':null},
+ {e:'🙃',n:'Jordan',a:'Any time works! Except mornings. And afternoons.',d:1,c:(c,h)=>h!==16?'Jordan can only do the 4 PM slot. Apparently.':null},
+ {e:'⏰',n:'Mike',a:'9:00 sharp. He\'ll arrive at 9:20.',d:1,c:(c,h)=>h!==9?'Mike needs 9:00 sharp.':null},
+ {e:'🐕',n:'Biscuit (a dog)',a:'Booked by his dad. Biscuit only trusts Dr. Kim.',d:1,c:c=>c!==1?'Biscuit only trusts Dr. Kim. He bites the others.':null},
+ {e:'🙅',n:'Tammy',a:'Anyone but Dr. Patel. Long story.',d:1,c:c=>c===0?'Tammy said anyone BUT Dr. Patel. Long story.':null},
+ {e:'🥪',n:'Steve',a:'Needs the noon slot. On his lunch break.',d:1,c:(c,h)=>h!==12?'Steve can only come at noon.':null},
+ {e:'✨',n:'Skye',a:'Two hours, back to back, with "a good vibe."',d:2,c:()=>null},
+ {e:'🍷',n:'Denise',a:'Last slot of the day. Happy hour is right after.',d:1,c:(c,h,d)=>h+d!==17?'Denise wants the very last slot. Happy hour waits for no one.':null},
+ {e:'⏳',n:'Ron',a:'Just "a quick one." It\'s never a quick one.',d:2,c:()=>null},
+ {e:'🛁',n:'Bathrobe Guy',a:'Mornings. He\'ll be in the bathrobe.',d:1,c:(c,h)=>h>=12?'Bathrobe Guy only does mornings. Don\'t ask.':null},
+ {e:'🪖',n:'PVT Mullins',a:'Before 0900 is nap time, ma\'am. After 10, please.',d:1,c:(c,h)=>h<10?'PVT Mullins is still napping. After 10!':null},
+ {e:'🎩',n:'The Sweep',a:'Afternoon, with Dr. Ruiz. Will be a little sooty.',d:1,c:(c,h)=>c!==2?'The Sweep only sees Dr. Ruiz.':h<12?'The Sweep is on a roof until noon.':null},
+ {e:'🗑️',n:'Route 7 Driver',a:'First thing in the morning, before his route. Two hours.',d:2,c:(c,h)=>h!==9?'He has to be first thing, 9 AM, before his route.':null}
+];
+const IMP=[
+ {e:'📅',n:'Kevin',a:'Can I book for yesterday?'},
+ {e:'🌙',n:'Lorraine',a:'Is 3 AM open? I\'m a night person.'},
+ {e:'🗓️',n:'Phil',a:'Saturday at 7 AM. You\'re closed? Since when?'},
+ {e:'👨‍👩‍👧‍👦',n:'The Hendersons',a:'All 14 cousins. Same time. Same doctor.'},
+ {e:'🕺',n:'Dale',a:'Can the doctor come to my house? And bring snacks?'}
+];
+const ANGRY=['{n} hung up. One-star review: "Rude hold music."','{n} got tired of waiting and booked across the street.','{n} left. Their review just says "NO."','{n} gave up and is now posting about it in the town Facebook group.'];
+const PLACE=['Booked!','Locked in.','Done and done.','Calendar invite sent. They\'ll ignore it.','Booked. Confirmation text: sent. Will they read it? No.'];
+
+let G,last=0,toastT=0,uid=0;
+const hapL=document.createElement('label'),hapI=document.createElement('input');hapI.type='checkbox';hapI.setAttribute('switch','');hapL.append(hapI);hapL.style.cssText='position:fixed;left:-9999px;opacity:0;pointer-events:none';hapL.setAttribute('aria-hidden','true');document.body.append(hapL);
+function haptic(p){try{if(navigator.vibrate&&navigator.vibrate(p))return}catch(e){}const n=Array.isArray(p)?Math.ceil(p.length/2):1;for(let i=0;i<n;i++)setTimeout(()=>{try{hapL.click()}catch(e){}},i*90)}
+let AC=null;
+function audio(){try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}}
+function tone(f,d,type,v,w=0){if(!AC)return;try{const o=AC.createOscillator(),g=AC.createGain(),s=AC.currentTime+w;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,s);g.gain.exponentialRampToValueAtTime(.001,s+d);o.connect(g).connect(AC.destination);o.start(s);o.stop(s+d)}catch(e){}}
+const sPing=()=>tone(1046,.12,'triangle',.12),sBook=()=>{tone(660,.08,'triangle',.18);tone(880,.15,'triangle',.18,.07)},sBad=()=>tone(220,.18,'square',.1),sAlarm=()=>{for(let i=0;i<4;i++)tone(i%2?600:800,.12,'square',.14,i*.13)};
+
+function newGame(){G={score:0,day:0,strikes:0,booked:0,declined:0,why:'',on:false};newDay()}
+function newDay(){Object.assign(G,{t:0,len:Math.max(55,95*Math.pow(.9,G.day)),grid:[[],[],[]],appts:[],queue:[],sel:null,next:1.2,dayBooked:0,on:true});
+  for(let c=0;c<3;c++)G.grid[c]=Array(HOURS).fill(null);buildSched();renderQueue();hud()}
+function hud(){$('hScore').textContent=G.score.toLocaleString();$('hDay').textContent=DAYS[G.day%5]+(G.day>=5?' '+(Math.floor(G.day/5)+1):'');
+  const mins=Math.min(HOURS*60,Math.floor(nowRows()*60)),h=START+Math.floor(mins/60),m=mins%60;$('hClock').textContent=(h>12?h-12:h)+':'+String(m).padStart(2,'0');
+  $('hStrikes').textContent='●'.repeat(G.strikes)+'○'.repeat(Math.max(0,3-G.strikes))}
+const nowRows=()=>G?Math.min(HOURS,G.t/G.len*HOURS):0;
+
+function buildSched(){const s=$('sched');let h='<div class="hd"></div>'+DOCS.map(d=>`<div class="hd">${d}</div>`).join('');
+  for(let r=0;r<HOURS;r++){h+=`<div class="tm" style="grid-row:${r+2};grid-column:1">${lab(START+r)}</div>`;for(let c=0;c<3;c++)h+=`<button class="cell" data-c="${c}" data-r="${r}" style="grid-row:${r+2};grid-column:${c+2}" aria-label="${DOCS[c]} at ${lab(START+r)}"></button>`}
+  h+='<div class="past" id="past"></div><div class="now" id="now"></div>';
+  for(const a of G.appts)h+=`<div class="appt" style="grid-row:${a.r+2}/span ${a.d};grid-column:${a.c+2};background:${a.col}"><span>${a.e} ${esc(a.n)}</span></div>`;
+  s.innerHTML=h;hints();tickSched()}
+function tickSched(){const nr=nowRows(),rh=($('sched').clientHeight-28)/HOURS;$('past').style.height=(nr*rh)+'px';$('now').style.top=(28+nr*rh)+'px'}
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+
+function spawn(){if(G.queue.length>=4){strike('The line backed up. Somebody hung up after 40 minutes on hold.');return}
+  const imp=G.day>0||G.t>12?Math.random()<.14:false;const t=imp?pick(IMP):pick(T);
+  const pat=Math.max(9,17-G.day*1.5);G.queue.push({...t,id:++uid,imp,pat,left:pat,rot:(Math.random()*4-2).toFixed(1),col:pick(COLORS)});sPing();renderQueue()}
+function renderQueue(){const q=$('queue');
+  if(!G.queue.length){q.innerHTML='<p class="empty">Inbox clear. Enjoy it. It won\'t last.</p>';return}
+  q.innerHTML=G.queue.map(n=>`<button class="note${G.sel===n.id?' sel':''}" data-id="${n.id}" style="background:${n.col};--r:${n.rot}deg">
+    <div class="who"><span>${n.e}</span><span>${esc(n.n)}</span>${n.imp?'':`<span class="dur">${n.d} hr</span>`}</div>
+    <div class="ask">${esc(n.a)}</div><span class="decline" data-dec="${n.id}" role="button" tabindex="0">Decline</span>
+    <div class="pat"><i style="width:${100*n.left/n.pat}%"></i></div></button>`).join('')}
+function hints(){const n=G.queue.find(x=>x.id===G.sel);document.querySelectorAll('.cell').forEach(el=>{const c=+el.dataset.c,r=+el.dataset.r;el.classList.toggle('ok',!!n&&!n.imp&&!problem(n,c,r))})}
+function hasSlot(n){for(let c=0;c<3;c++)for(let r=0;r<HOURS;r++)if(!problem(n,c,r))return true;return false}
+function problem(n,c,r){if(r<nowRows()-1e-6)return'That time already passed. Time machines are a premium feature.';
+  if(r+n.d>HOURS)return'That runs past 5 PM. The doctors will riot.';
+  for(let k=0;k<n.d;k++)if(G.grid[c][r+k])return'overlap';
+  return n.c(c,START+r,n.d)}
+
+$('queue').addEventListener('click',e=>{if(!G.on)return;audio();const dec=e.target.closest('[data-dec]');
+  if(dec){decline(+dec.dataset.dec);return}const b=e.target.closest('.note');if(!b)return;const id=+b.dataset.id;G.sel=G.sel===id?null:id;renderQueue();hints()});
+$('queue').addEventListener('keydown',e=>{const dec=e.target.closest('[data-dec]');if(dec&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation();decline(+dec.dataset.dec)}});
+$('sched').addEventListener('click',e=>{if(!G.on)return;audio();const cell=e.target.closest('.cell');if(!cell)return;
+  const n=G.queue.find(x=>x.id===G.sel);if(!n){toast('Tap a request first.');return}
+  const c=+cell.dataset.c,r=+cell.dataset.r;
+  if(n.imp){toast(`${n.n}'s request is impossible. Decline it!`,true);sBad();return}
+  const p=problem(n,c,r);
+  if(p==='overlap'){const al=$('alarm');al.classList.remove('on');void al.offsetWidth;al.classList.add('on');sAlarm();haptic([90,50,90,50,220]);strike('Double booked! Two patients, one chair, zero chill.');return}
+  if(p){toast(p,true);sBad();haptic(30);return}
+  for(let k=0;k<n.d;k++)G.grid[c][r+k]=n.id;
+  const pts=10*n.d+Math.ceil(10*n.left/n.pat);G.score+=pts;G.booked++;G.dayBooked+=n.d;
+  G.appts.push({c,r,d:n.d,e:n.e,n:n.n,col:n.col});G.queue=G.queue.filter(x=>x.id!==n.id);G.sel=null;
+  sBook();haptic(20);toast(`+${pts} · ${pick(PLACE)}`);buildSched();renderQueue();hud()});
+function decline(id){const n=G.queue.find(x=>x.id===id);if(!n)return;G.queue=G.queue.filter(x=>x.id!==id);G.sel=null;
+  if(n.imp){G.score+=15;G.declined++;sBook();toast(`+15 · Politely declined ${n.n}. They'll call back tomorrow anyway.`)}
+  else if(!hasSlot(n)){G.score+=5;G.declined++;toast(`+5 · No room left for ${n.n}. Fair call.`)}
+  else strike(`You turned away ${n.n}, a paying client, and there was still room. The boss saw.`);renderQueue();hints();hud()}
+function strike(why){if(!G.on)return;G.strikes++;G.why=why;toast(why,true);sBad();haptic([80,40,160]);hud();if(G.strikes>=3)gameOver()}
+function toast(s,hot){const t=$('toast');t.textContent=s;t.classList.toggle('hot',!!hot);t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),hot?2200:1100)}
+
+function update(dt){if(!G||!G.on)return;G.t+=dt;G.next-=dt;
+  if(G.next<=0){spawn();G.next=Math.max(1.8,4.2-G.day*.45)*(.75+Math.random()*.5)}
+  let changed=false;for(const n of G.queue){n.left-=dt;if(n.left<=0){changed=true}}
+  const gone=G.queue.filter(n=>n.left<=0);if(gone.length){G.queue=G.queue.filter(n=>n.left>0);if(gone.some(n=>n.id===G.sel))G.sel=null;renderQueue();hints();
+    for(const n of gone){if(!G.on)break;if(n.imp){toast(`${n.n} gave up. Honestly, for the best.`)}else strike(pick(ANGRY).replace('{n}',n.n))}}
+  document.querySelectorAll('.note').forEach(el=>{const n=G.queue.find(x=>x.id===+el.dataset.id);if(!n)return;const i=el.querySelector('.pat i');i.style.width=(100*n.left/n.pat)+'%';i.classList.toggle('low',n.left/n.pat<.3)});
+  const before=Math.floor(nowRows()-dt/G.len*HOURS);tickSched();if(Math.floor(nowRows())!==before)hints();hud();
+  if(G.t>=G.len&&G.on)endDay()}
+function endDay(){G.on=false;const full=G.dayBooked>=20;const bonus=G.dayBooked*2+(full?25:0);G.score+=bonus;hud();
+  $('eTitle').textContent=DAYS[G.day%5]+' is done!';
+  $('eStats').innerHTML=[[G.dayBooked+'/24','Hours booked'],['+'+bonus,'Day bonus'],[G.strikes+'/3','Strikes']].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
+  $('eLine').textContent=full?'Fully booked! The doctors are thrilled and also a little scared of you.':G.dayBooked>=12?'Solid day. Nobody cried at the front desk. Out loud.':'Kind of a slow day. The doctors played Wordle for an hour.';
+  $('eNext').textContent=`On to ${DAYS[(G.day+1)%5]} (it's busier)`;$('eod').classList.add('on')}
+function gameOver(){G.on=false;
+  $('oWhy').textContent='Strike three: '+G.why;
+  $('oStats').innerHTML=[[G.score.toLocaleString(),'Score'],[G.booked,'Booked'],[G.day+1,'Days worked']].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
+  $('oVerdict').textContent=G.score<300?'Front desk trainee. You\'ll get there. Probably.':G.score<800?'Scheduling Wizard. Calendars fear you.':G.score<1600?'Calendar Whisperer. You can hear a double booking before it happens.':'Office Manager material. The doctors work for you now.';
+  if(window.Arcade)Arcade.board($('board'),'double-booked',G.score,G.booked+' booked',G.score.toLocaleString());
+  $('over').classList.add('on')}
+$('go').addEventListener('click',()=>{audio();$('intro').classList.remove('on');newGame()});
+$('eNext').addEventListener('click',()=>{$('eod').classList.remove('on');G.day++;newDay()});
+$('again').addEventListener('click',()=>{$('over').classList.remove('on');newGame()});
+const ro=new ResizeObserver(()=>{if(G)tickSched()});ro.observe($('sched'));
+function loop(now){const dt=Math.min(.1,(now-(last||now))/1000);last=now;update(dt);requestAnimationFrame(loop)}
+G={score:0,day:0,strikes:0,t:0,len:95,grid:[[],[],[]],appts:[],queue:[],on:false};for(let c=0;c<3;c++)G.grid[c]=Array(HOURS).fill(null);buildSched();renderQueue();hud();
+requestAnimationFrame(loop);
+}
+</script>
+<div id="upd" role="status" style="display:none;position:fixed;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));z-index:50;background:#1b1f23;color:#fff;border-radius:14px;padding:10px 14px;font:800 15px Nunito,system-ui,sans-serif;align-items:center;gap:10px;box-shadow:0 6px 20px #0006">
+<span style="flex:1">A new version of this game is ready.</span>
+<button id="updBtn" style="min-height:44px;padding:6px 16px;border:0;border-radius:10px;background:#ffd400;color:#1b1f23;font:800 15px Nunito,sans-serif;cursor:pointer">Update</button>
+</div>
+<script>
+{
+const hash=t=>{let x=0;for(let i=0;i<t.length;i++)x=(x*31+t.charCodeAt(i))|0;return x};
+const get=()=>fetch(location.pathname,{cache:'no-store'}).then(r=>r.ok?r.text():null).then(t=>t&&hash(t)).catch(()=>null);
+let base=null;get().then(v=>base=v);
+const check=()=>{if(base===null)return;get().then(v=>{if(v!==null&&v!==base)document.getElementById('upd').style.display='flex'})};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check()});
+addEventListener('pageshow',e=>{if(e.persisted)check()});
+document.getElementById('updBtn').addEventListener('click',()=>location.reload());
+}
+</script>
+</body>
+</html>

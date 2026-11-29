@@ -7,8 +7,15 @@ const GAMES = {
   'open-wide': 1600,
   'can-toss': 200000,
   'chimney-hop': 2000,
-  'high-and-tight': 2000
+  'high-and-tight': 2000,
+  'double-booked': 100000
 };
+// New games work without editing this script: any simple game id is accepted with this cap.
+const DEFAULT_MAX = 100000;
+function maxFor_(game) {
+  if (GAMES[game]) return GAMES[game];
+  return /^[a-z0-9-]{2,30}$/.test(String(game || '')) ? DEFAULT_MAX : 0;
+}
 
 function sheet_() {
   const props = PropertiesService.getScriptProperties();
@@ -48,7 +55,7 @@ function doGet(e) {
   const sh = sheet_();
 
   if (action === 'add') {
-    const max = GAMES[p.game];
+    const max = maxFor_(p.game);
     const name = String(p.name || '').replace(/[<>&"]/g, '').trim().slice(0, 16);
     const score = Math.floor(Number(p.score));
     if (!max || !name || !(score >= 0 && score <= max)) return out_({ ok: false, error: 'bad input' });
@@ -66,10 +73,13 @@ function doGet(e) {
 
   if (action === 'all') {
     const games = {};
-    Object.keys(GAMES).forEach(function (g) { games[g] = top_(rows, g, 3); });
+    const ids = {};
+    Object.keys(GAMES).forEach(function (g) { ids[g] = true; });
+    rows.forEach(function (r) { ids[r[1]] = true; });
+    Object.keys(ids).forEach(function (g) { games[g] = top_(rows, g, 3); });
     return out_({ ok: true, games: games });
   }
-  if (!GAMES[p.game]) return out_({ ok: false, error: 'unknown game' });
+  if (!maxFor_(p.game)) return out_({ ok: false, error: 'unknown game' });
   return out_({ ok: true, top: top_(rows, p.game, 10) });
 }
 

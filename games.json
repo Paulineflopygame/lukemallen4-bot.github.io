@@ -46,5 +46,17 @@
     "titleFont": "Black Ops One",
     "button": "#c8262f",
     "id": "high-and-tight"
+  },
+  {
+    "id": "double-booked",
+    "title": "Double Booked",
+    "href": "/double-booked/",
+    "art": "art/double-booked.svg",
+    "blurb": "Three doctors, one calendar, and clients who \"just need a quick one.\" Book them all, read the fine print, and never, ever double book.",
+    "bg": "#fffdf7",
+    "ink": "#1f2a44",
+    "titleColor": "#1f2a44",
+    "titleFont": "Fredoka",
+    "button": "#e03131"
   }
 ]

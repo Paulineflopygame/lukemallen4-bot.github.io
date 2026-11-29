@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 190" preserveAspectRatio="xMidYMid slice">
+<rect width="400" height="190" fill="#eef1f6"/>
+<rect x="40" y="18" width="250" height="160" rx="12" fill="#fffdf7" stroke="#1f2a44" stroke-width="4"/>
+<line x1="40" y1="42" x2="290" y2="42" stroke="#1f2a44" stroke-width="3"/>
+<g stroke="#d9dde6" stroke-width="2"><line x1="40" y1="70" x2="290" y2="70"/><line x1="40" y1="98" x2="290" y2="98"/><line x1="40" y1="126" x2="290" y2="126"/><line x1="40" y1="154" x2="290" y2="154"/><line x1="123" y1="42" x2="123" y2="178"/><line x1="207" y1="42" x2="207" y2="178"/></g>
+<rect x="46" y="46" width="72" height="48" rx="7" fill="#fff176"/>
+<rect x="128" y="74" width="74" height="20" rx="7" fill="#b9f6ca"/>
+<rect x="212" y="46" width="72" height="20" rx="7" fill="#a7d8ff"/>
+<rect x="212" y="102" width="72" height="48" rx="7" fill="#ffb3d1"/>
+<rect x="128" y="102" width="74" height="20" rx="7" fill="#ffb3d1" opacity=".85"/>
+<rect x="134" y="96" width="74" height="20" rx="7" fill="#fff176" opacity=".9"/>
+<line x1="40" y1="112" x2="290" y2="112" stroke="#e03131" stroke-width="3"/><circle cx="46" cy="112" r="6" fill="#e03131"/>
+<g transform="rotate(-8 200 96)"><rect x="120" y="76" width="160" height="40" rx="8" fill="#e03131"/><text x="200" y="103" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="18" fill="#fff">DOUBLE BOOKED!</text></g>
+<g transform="rotate(6 345 70)"><rect x="305" y="34" width="80" height="74" fill="#fff176"/><text x="345" y="66" text-anchor="middle" font-size="26">📞</text><rect x="315" y="80" width="60" height="5" rx="2" fill="#1f2a4440"/><rect x="315" y="90" width="44" height="5" rx="2" fill="#1f2a4440"/></g>
+<g transform="rotate(-5 345 145)"><rect x="308" y="112" width="74" height="66" fill="#ffb3d1"/><text x="345" y="145" text-anchor="middle" font-size="24">🙃</text><rect x="318" y="158" width="54" height="5" rx="2" fill="#1f2a4440"/></g>
+</svg>
