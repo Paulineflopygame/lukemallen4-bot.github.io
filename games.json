@@ -31,5 +31,16 @@
     "titleColor": "#b5452f",
     "titleFont": "Rye",
     "button": "#1d2347"
+  },
+  {
+    "title": "High & Tight",
+    "href": "/high-and-tight/",
+    "art": "art/high-and-tight.svg",
+    "blurb": "Karen's chair, Karen's rules. Buzz five recruits to regulation before the Drill Sergeant inspects. Mind the ears, the mole and the General's seven hairs.",
+    "bg": "#c3b091",
+    "ink": "#22261a",
+    "titleColor": "#4b5320",
+    "titleFont": "Black Ops One",
+    "button": "#c8262f"
   }
 ]
