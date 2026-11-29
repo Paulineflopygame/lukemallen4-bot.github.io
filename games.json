@@ -70,5 +70,17 @@
     "titleColor": "#7d1d2c",
     "titleFont": "Luckiest Guy",
     "button": "#7d1d2c"
+  },
+  {
+    "id": "hungry-phoebe",
+    "title": "Hungry Phoebe",
+    "href": "/hungry-phoebe/",
+    "art": "art/hungry-phoebe.svg",
+    "blurb": "Phoebe vs Peño, the cat and the Roomba in a snack-chomping showdown on the living-room rug. Kimmy says the diet starts Monday.",
+    "bg": "#cfe3df",
+    "ink": "#22302b",
+    "titleColor": "#3f706b",
+    "titleFont": "Chewy",
+    "button": "#3f706b"
   }
 ]

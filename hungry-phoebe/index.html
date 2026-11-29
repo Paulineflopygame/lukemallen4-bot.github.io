@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hungry Phoebe</title>
+<link href="https://fonts.googleapis.com/css2?family=Chewy&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: cozy living-room chaos, gentle teasing about snacks
+   IDEA: the classic marble-chomping tabletop game, played on a living-room rug
+   PICTURE: a round rug with four snackers around it and the front window above
+   COLOUR and TYPE: sage-teal hoodie, warm tan, rug cream, curtain green; Chewy + Nunito
+   LAYOUT: title, HUD, the rug arena, how-to; start and results cards */
+:root{color-scheme:light dark;--bg:light-dark(#eef3ef,#151b19);--ink:light-dark(#22302b,#eaf3ef);--panel:light-dark(#fff,#1f2925);--soft:light-dark(#607169,#a6b8b0);--teal:#5f9a94;--tealD:#3f706b;--tan:#d6a165;--cream:#f4ead8;--green:#5f7f5a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:560px;margin:0 auto;padding:14px 10px 32px}
+h1,h2{font-family:Chewy,Nunito,sans-serif;font-weight:400;line-height:1.05;margin:0}
+h1{font-size:clamp(40px,12vw,58px);text-align:center;color:var(--tealD);text-shadow:3px 3px 0 var(--tan)}
+.sub{text-align:center;color:var(--soft);font-weight:700;margin:2px 0 10px}
+.hud{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}
+.hud div{background:var(--panel);border-radius:12px;padding:4px;text-align:center;border-top:5px solid var(--c)}
+.hud b{display:block;font:22px Chewy,sans-serif;white-space:nowrap}
+.hud span{font-size:12px;color:var(--soft);font-weight:800;white-space:nowrap}
+.timer{height:8px;border-radius:4px;background:var(--panel);overflow:hidden;margin-bottom:8px}.timer i{display:block;height:100%;background:var(--teal);width:100%}
+.arena{position:relative;height:min(64vh,560px);min-height:400px;border-radius:22px;overflow:hidden;border:6px solid var(--tealD);background:#cdbba0;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+.arena canvas{position:absolute;inset:0;width:100%;height:100%}
+.toast{position:absolute;left:10px;right:10px;bottom:10px;background:#22302be8;color:#fff;border-radius:12px;padding:8px 12px;font-weight:800;font-size:15px;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}
+.toast.on{opacity:1}
+.ov{position:absolute;inset:0;display:none;place-items:center;background:#151b19b0;padding:14px;overflow:auto;cursor:default}
+.ov.on{display:grid}
+.card{background:var(--panel);color:var(--ink);border-radius:20px;padding:18px;max-width:370px;width:100%;border:5px solid var(--teal);text-align:center}
+.card h2{font-size:34px;color:var(--tealD)}
+.card p{margin:8px 0}
+.card svg{width:120px;height:120px;display:block;margin:0 auto}
+.btn{font:22px Chewy,sans-serif;min-height:50px;padding:8px 24px;border-radius:14px;border:0;background:var(--tealD);color:#fff;cursor:pointer;box-shadow:0 4px 0 #24443f;margin-top:8px}
+.btn:focus-visible{outline:3px solid var(--tan);outline-offset:3px}
+.stand{list-style:none;padding:0;margin:10px 0;text-align:left}
+.stand li{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;font-weight:800}
+.stand li:nth-child(odd){background:var(--bg)}
+.stand li span{flex:1}.stand li b{font:20px Chewy,sans-serif}
+.stand li.me{outline:3px solid var(--tan)}
+.verdict{font-weight:800;background:var(--tan);color:#22302b;border-radius:12px;padding:10px;margin:8px 0}
+.how{font-size:15px;color:var(--soft);text-align:center;margin:10px 4px 0}
+.back{display:block;text-align:center;margin-top:10px;color:var(--tealD);font-weight:800}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>Hungry Phoebe</h1>
+  <p class="sub">A very good girl · Professional window barker · "Big boned"</p>
+  <div class="hud" id="hud"></div>
+  <div class="timer"><i id="timer"></i></div>
+  <div class="arena" id="arena">
+    <canvas id="cv"></canvas>
+    <div class="toast" id="toast" aria-live="polite"></div>
+    <div class="ov on" id="intro"><div class="card">
+      <svg id="face" viewBox="0 0 120 120" aria-label="Phoebe in her teal hoodie"></svg>
+      <h2>Snack Attack!</h2>
+      <p>Snacks are spilling onto the rug, and Phoebe has competition: Peño, the neighbor's cat and the Roomba.</p>
+      <p><b>Tap anywhere to chomp.</b> Bacon and golden cheese are worth the most. Socks are worth nothing (but she'll eat them anyway).</p>
+      <p style="font-size:14px;color:var(--soft)">If someone walks past the window, Phoebe <i>has</i> to bark at them. She can't help it.</p>
+      <button class="btn" id="go">Dinner time!</button>
+    </div></div>
+    <div class="ov" id="over"><div class="card">
+      <h2 id="oTitle">Rug cleared!</h2>
+      <ol class="stand" id="stand"></ol>
+      <div class="verdict" id="verdict"></div>
+      <p id="weigh" style="font-weight:800"></p>
+      <div id="board"></div>
+      <button class="btn" id="again">Seconds?</button>
+    </div></div>
+  </div>
+  <p class="how">Tap or press space to chomp. Time your chomps for when snacks roll close to Phoebe's mouth. Each round the others get faster.</p>
+  <a class="back" href="/">← Back to Dad's Arcade</a>
+</main>
+<script src="/scores.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d'),arena=$('arena');
+let W=0,H=0;
+function size(){const r=devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=W*r;cv.height=H*r;ctx.setTransform(r,0,0,r,0,0)}
+const ro=new ResizeObserver(size);ro.observe(cv);size();
+
+$('face').innerHTML=`<circle cx="60" cy="60" r="57" fill="#f4ead8"/>
+<path d="M16 120 Q18 84 60 80 Q102 84 104 120Z" fill="#5f9a94"/><path d="M30 86 Q60 104 90 86" stroke="#3f706b" stroke-width="6" fill="none"/>
+<path d="M26 34 Q10 56 24 78 Q38 66 38 40Z" fill="#9a6a3a"/><path d="M94 34 Q110 56 96 78 Q82 66 82 40Z" fill="#9a6a3a"/>
+<ellipse cx="60" cy="52" rx="29" ry="31" fill="#d6a165"/><path d="M60 22 Q55 40 52 58 L68 58 Q65 40 60 22Z" fill="#f6ecd9"/>
+<ellipse cx="60" cy="70" rx="15" ry="12" fill="#f0dcc0"/><ellipse cx="60" cy="64" rx="7" ry="5" fill="#2a1a12"/>
+<circle cx="47" cy="48" r="4.5" fill="#2a1a12"/><circle cx="73" cy="48" r="4.5" fill="#2a1a12"/><circle cx="48" cy="46.5" r="1.5" fill="#fff"/><circle cx="74" cy="46.5" r="1.5" fill="#fff"/>
+<path d="M54 74 Q60 79 66 74" stroke="#2a1a12" stroke-width="2" fill="none"/><path d="M58 76 Q60 84 62 76Z" fill="#e2747f"/>`;
+
+const PL=[
+ {id:'phoebe',name:'Phoebe',c:'#5f9a94',ang:Math.PI/2},
+ {id:'peno',name:'Peño',c:'#7d1d2c',ang:Math.PI},
+ {id:'cat',name:'The Cat',c:'#2b2b33',ang:-Math.PI/2},
+ {id:'roomba',name:'Roomba',c:'#8a8a94',ang:0}
+];
+const FOOD=[
+ {k:'kibble',e:'🟤',pts:1,w:40,r:.032},
+ {k:'carrot',e:'🥕',pts:1,w:12,r:.04,say:'A carrot. Kimmy approves. Phoebe does not.'},
+ {k:'bone',e:'🦴',pts:3,w:20,r:.045},
+ {k:'bacon',e:'🥓',pts:5,w:10,r:.045,say:'BACON! Phoebe\'s tail is going 100 mph.'},
+ {k:'cheese',e:'🧀',pts:10,w:4,r:.05,gold:1,say:'GOLDEN CHEESE! +10. Worth every calorie.'},
+ {k:'sock',e:'🧦',pts:0,w:6,r:.045,say:'Phoebe ate a sock. Again. Zero points, one vet bill.'}
+];
+const BYS=[
+ {e:'📦',s:'Delivery driver spotted! Phoebe drops everything to WOOF.'},
+ {e:'🏃',s:'A jogger! Phoebe must warn the whole house.'},
+ {e:'🐕‍🦺',s:'Someone walked their dog past HER window. Unforgivable. WOOF WOOF.'},
+ {e:'🚲',s:'Kid on a bike! Phoebe barks until he\'s three streets away.'},
+ {e:'📬',s:'THE MAIL CARRIER. Phoebe has been waiting for this all day.'}
+];
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const wpick=a=>{let t=0;for(const x of a)t+=x.w;let r=Math.random()*t;for(const x of a)if((r-=x.w)<0)return x;return a[0]};
+
+const hapL=document.createElement('label'),hapI=document.createElement('input');hapI.type='checkbox';hapI.setAttribute('switch','');hapL.append(hapI);hapL.style.cssText='position:fixed;left:-9999px;opacity:0;pointer-events:none';hapL.setAttribute('aria-hidden','true');document.body.append(hapL);
+function haptic(p){try{if(navigator.vibrate&&navigator.vibrate(p))return}catch(e){}const n=Array.isArray(p)?Math.ceil(p.length/2):1;for(let i=0;i<n;i++)setTimeout(()=>{try{hapL.click()}catch(e){}},i*90)}
+let AC=null;
+function audio(){try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}}
+function tone(f,d,type,v,w=0,f2){if(!AC)return;try{const o=AC.createOscillator(),g=AC.createGain(),s=AC.currentTime+w;o.type=type;o.frequency.setValueAtTime(f,s);if(f2)o.frequency.exponentialRampToValueAtTime(f2,s+d);g.gain.setValueAtTime(v,s);g.gain.exponentialRampToValueAtTime(.001,s+d);o.connect(g).connect(AC.destination);o.start(s);o.stop(s+d)}catch(e){}}
+const sChomp=()=>tone(160,.09,'square',.12,0,90),sNom=(p)=>{tone(520+p*60,.07,'triangle',.14);tone(780+p*60,.1,'triangle',.12,.06)},sBark=()=>{tone(420,.1,'sawtooth',.16,0,260);tone(460,.12,'sawtooth',.16,.18,280)},sDing=()=>{tone(1046,.1,'triangle',.15);tone(1568,.25,'triangle',.15,.1)};
+
+let G,last=0,toastT=0,round=0;
+const geo=()=>{const R=Math.min(W*.36,(H-H*.2)*.38);return{cx:W/2,cy:H*.2+(H*.8)/2,R}};
+function toast(s){const t=$('toast');t.textContent=s;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),1700)}
+function newGame(){G={t:0,len:45,on:true,pool:46,drop:0,items:[],ch:PL.map(p=>({...p,pts:0,ext:0,cd:0,eaten:0,bark:0})),by:null,byNext:6+Math.random()*4,woofs:0,socks:0,skill:1+round*.25};hud()}
+function hud(){if(!G)return;$('hud').innerHTML=G.ch.map(c=>`<div style="--c:${c.c}"><b>${c.pts}</b><span>${c.name}</span></div>`).join('');$('timer').style.width=Math.max(0,100*(1-G.t/G.len))+'%'}
+
+function chomp(c){if(c.cd>0||c.bark>0)return false;c.ext=.001;c.cd=.36;if(c.id==='phoebe'){sChomp();haptic(10)}return true}
+const dirOf=c=>({x:Math.cos(c.ang),y:Math.sin(c.ang)});
+function tip(c){const g=geo(),d=dirOf(c),e=c.ext>0?Math.sin(Math.min(1,c.ext/.26)*Math.PI):0,dist=g.R*(1.02-e*.5);return{x:g.cx+d.x*dist,y:g.cy+d.y*dist,e}}
+
+function input(){if(!G||!G.on)return;audio();const p=G.ch[0];if(p.bark>0){toast('Phoebe is busy barking. Priorities.');return}chomp(p)}
+arena.addEventListener('pointerdown',e=>{if(e.target.closest('.ov'))return;e.preventDefault();input()});
+addEventListener('keydown',e=>{if(e.code==='Space'&&G&&G.on){e.preventDefault();input()}});
+
+function update(dt){if(!G)return;const g=G.on?geo():null;if(!g)return;G.t+=dt;
+  G.drop-=dt;if(G.pool>0&&G.drop<=0){const n=Math.min(G.pool,1+(Math.random()<.4?1:0));for(let i=0;i<n;i++){const f=wpick(FOOD),a=Math.random()*Math.PI*2,sp=g.R*(.6+Math.random()*.7);G.items.push({...f,x:g.cx,y:g.cy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,rot:Math.random()*6})}G.pool-=n;G.drop=.75}
+  for(const it of G.items){it.x+=it.vx*dt;it.y+=it.vy*dt;it.rot+=dt*2;it.vx*=1-.25*dt;it.vy*=1-.25*dt;
+    const sp=Math.hypot(it.vx,it.vy);if(sp<g.R*.25){const a=Math.random()*Math.PI*2;it.vx+=Math.cos(a)*g.R*.4*dt*3;it.vy+=Math.sin(a)*g.R*.4*dt*3}
+    const dx=it.x-g.cx,dy=it.y-g.cy,d=Math.hypot(dx,dy),lim=g.R*.93-it.r*g.R;
+    if(d>lim){const nx=dx/d,ny=dy/d,dot=it.vx*nx+it.vy*ny;it.vx-=2*dot*nx;it.vy-=2*dot*ny;it.vx*=.9;it.vy*=.9;it.x=g.cx+nx*lim;it.y=g.cy+ny*lim}}
+  for(const c of G.ch){if(c.cd>0)c.cd-=dt;if(c.bark>0)c.bark-=dt;if(c.ext>0){c.ext+=dt;if(c.ext>.26)c.ext=0}
+    const tp=tip(c);
+    if(c.ext>0&&tp.e>.4){for(const it of G.items){if(it.gone)continue;if(Math.hypot(it.x-tp.x,it.y-tp.y)<g.R*.2){it.gone=true;c.pts+=it.pts;c.eaten++;
+      if(c.id==='phoebe'){sNom(it.pts);if(it.k==='sock')G.socks++;if(it.say&&Math.random()<.8)toast(it.say);else if(it.gold)toast(it.say);if(it.gold){sDing();haptic([40,60,40])}}}}}
+    if(c.id!=='phoebe'&&c.cd<=0){const reach=g.R*.62,base={x:g.cx+dirOf(c).x*g.R*.62,y:g.cy+dirOf(c).y*g.R*.62};
+      const near=G.items.some(it=>!it.gone&&Math.hypot(it.x-base.x,it.y-base.y)<reach*.45);
+      const rate=(c.id==='roomba'?.9:c.id==='cat'?1.2:1.5)*G.skill;
+      if(near&&Math.random()<dt*rate*3)chomp(c)}}
+  G.items=G.items.filter(i=>!i.gone);
+  G.byNext-=dt;if(!G.by&&G.byNext<=0){const b=pick(BYS);G.by={...b,x:-.1,dir:1};G.ch[0].bark=1.6;G.woofs++;sBark();toast(b.s);haptic([60,40,60])}
+  if(G.by){G.by.x+=dt*.55;if(G.by.x>1.1){G.by=null;G.byNext=7+Math.random()*6}else if(G.ch[0].bark>0&&Math.random()<dt*3)sBark()}
+  hud();if(G.t>=G.len||(G.pool<=0&&!G.items.length))finish()}
+
+function head(c,tp,g){const d=dirOf(c),a=Math.atan2(-d.y,-d.x),u=g.R*.24;const open=tp.e;
+  ctx.save();ctx.translate(tp.x+d.x*u*.9,tp.y+d.y*u*.9);ctx.rotate(a);
+  ctx.fillStyle='#0002';ctx.beginPath();ctx.ellipse(-u*.6,u*.1,u*1.3,u*.95,0,0,7);ctx.fill();
+  if(c.id==='roomba'){ctx.fillStyle='#45454d';ctx.beginPath();ctx.arc(-u*.4,0,u*1.05,0,7);ctx.fill();ctx.fillStyle='#8a8a94';ctx.beginPath();ctx.arc(-u*.4,0,u*.85,0,7);ctx.fill();
+    ctx.fillStyle='#1b1b20';ctx.beginPath();ctx.ellipse(u*.35,0,u*.18+open*u*.12,u*.55,0,0,7);ctx.fill();ctx.fillStyle=Math.sin(G.t*6)>0?'#4cff7a':'#1a7a3a';ctx.beginPath();ctx.arc(-u*.7,0,u*.1,0,7);ctx.fill();ctx.restore();return}
+  const P={phoebe:{fur:'#d6a165',ear:'#9a6a3a',muz:'#f0dcc0',hood:'#5f9a94',blaze:1},peno:{fur:'#c9874a',ear:'#8a4f2a',muz:'#3a2a22',hood:'#7d1d2c'},cat:{fur:'#2b2b33',ear:'#2b2b33',muz:'#3a3a44',cat:1}}[c.id];
+  if(P.hood){ctx.fillStyle=P.hood;ctx.beginPath();ctx.ellipse(-u*1.25,0,u*.6,u*1.05,0,0,7);ctx.fill()}
+  ctx.fillStyle=P.ear;if(P.cat){for(const s of[-1,1]){ctx.beginPath();ctx.moveTo(-u*.6,s*u*.35);ctx.lineTo(-u*1.05,s*u*.95);ctx.lineTo(-u*.25,s*u*.75);ctx.fill()}}
+  else for(const s of[-1,1]){ctx.beginPath();ctx.ellipse(-u*.65,s*u*.72,u*.45,u*.2,s*.4,0,7);ctx.fill()}
+  ctx.fillStyle=P.fur;ctx.beginPath();ctx.ellipse(-u*.45,0,u*.7,u*.66,0,0,7);ctx.fill();
+  if(P.blaze){ctx.fillStyle='#f6ecd9';ctx.beginPath();ctx.moveTo(-u*1.05,0);ctx.lineTo(-u*.1,-u*.12);ctx.lineTo(-u*.1,u*.12);ctx.fill()}
+  ctx.fillStyle=P.muz;ctx.beginPath();ctx.ellipse(u*.15,-open*u*.18,u*.42,u*.3,0,0,7);ctx.fill();
+  if(open>0){ctx.fillStyle='#7a1f2a';ctx.beginPath();ctx.ellipse(u*.2,open*u*.12,u*.36,u*.08+open*u*.22,0,0,7);ctx.fill();ctx.fillStyle=P.muz;ctx.beginPath();ctx.ellipse(u*.15,open*u*.38,u*.36,u*.16,0,0,7);ctx.fill()}
+  ctx.fillStyle=P.cat?'#e6c34a':'#2a1a12';ctx.beginPath();ctx.ellipse(u*.48,-open*u*.18,u*.1,u*.12,0,0,7);ctx.fill();
+  for(const s of[-1,1]){ctx.fillStyle=P.cat?'#e6c34a':'#2a1a12';ctx.beginPath();ctx.arc(-u*.35,s*u*.3,u*.09,0,7);ctx.fill()}
+  ctx.restore();
+  if(c.bark>0){ctx.fillStyle='#fff';ctx.strokeStyle='#22302b';ctx.lineWidth=3;ctx.font=`${g.R*.16}px Chewy,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';const bx=tp.x+(c.id==='phoebe'?g.R*.55:0),by=tp.y-g.R*.1;ctx.strokeText('WOOF!',bx,by);ctx.fillText('WOOF!',bx,by)}}
+
+function draw(){if(!W)return;const g=geo();ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#e8dfd0';ctx.fillRect(0,0,W,H);ctx.fillStyle='#c9a97c';ctx.fillRect(0,H*.2,W,H*.8);
+  ctx.strokeStyle='#b8966a';ctx.lineWidth=2;for(let y=H*.2;y<H;y+=H*.06){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+  const wx=W*.18,ww=W*.64,wy=H*.02,wh=H*.15;ctx.fillStyle='#bfe3f5';ctx.fillRect(wx,wy,ww,wh);ctx.fillStyle='#7fbf6a';ctx.fillRect(wx,wy+wh*.7,ww,wh*.3);
+  if(G&&G.by){ctx.font=`${wh*.55}px serif`;ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText(G.by.e,wx+ww*G.by.x,wy+wh*.9)}
+  ctx.strokeStyle='#fff';ctx.lineWidth=5;ctx.strokeRect(wx,wy,ww,wh);ctx.beginPath();ctx.moveTo(wx+ww/2,wy);ctx.lineTo(wx+ww/2,wy+wh);ctx.stroke();
+  ctx.fillStyle='#5f7f5a';ctx.fillRect(wx-W*.08,0,W*.09,H*.2);ctx.fillRect(wx+ww-W*.01,0,W*.09,H*.2);
+  ctx.fillStyle='#f4ead8';ctx.beginPath();ctx.arc(g.cx,g.cy,g.R*1.02,0,7);ctx.fill();ctx.strokeStyle='#5f9a94';ctx.lineWidth=g.R*.06;ctx.beginPath();ctx.arc(g.cx,g.cy,g.R*.95,0,7);ctx.stroke();
+  ctx.strokeStyle='#d6a16555';ctx.lineWidth=g.R*.03;for(const k of[.7,.45,.2]){ctx.beginPath();ctx.arc(g.cx,g.cy,g.R*k,0,7);ctx.stroke()}
+  if(!G)return;
+  for(const it of G.items){ctx.save();ctx.translate(it.x,it.y);ctx.rotate(it.rot);if(it.gold){ctx.shadowColor='#ffd84d';ctx.shadowBlur=14}ctx.font=`${g.R*it.r*2.4}px serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(it.e,0,0);ctx.restore()}
+  for(const c of G.ch)head(c,tip(c),g)}
+
+function loop(now){const dt=Math.min(.04,(now-(last||now))/1000);last=now;if(G&&G.on)update(dt);draw();requestAnimationFrame(loop)}
+function finish(){G.on=false;const ph=G.ch[0];const order=[...G.ch].sort((a,b)=>b.pts-a.pts);const won=order[0].id==='phoebe';
+  $('oTitle').textContent=won?'Phoebe wins!':order[0].name+' wins!';
+  $('stand').innerHTML=order.map((c,i)=>`<li class="${c.id==='phoebe'?'me':''}"><span>${['🥇','🥈','🥉','4.'][i]} ${c.name}</span><b>${c.pts}</b></li>`).join('');
+  const lines={phoebe:'Kimmy says the diet starts Monday. (It does not.)',peno:'Peño out-ate Phoebe. She will be barking about this at the window for weeks.',cat:'The cat won. The cat didn\'t even want it. It just didn\'t want Phoebe to have it.',roomba:'The Roomba won. It also ate three socks, a Lego and a phone charger.'};
+  $('verdict').textContent=lines[order[0].id];
+  const oz=(ph.pts*.2).toFixed(1);$('weigh').textContent=`Phoebe's weigh-in: +${oz} oz · Woofs at the window: ${G.woofs}${G.socks?` · Socks eaten: ${G.socks}`:''}`;
+  if(won)round++;
+  $('again').textContent=won?'Seconds? (They\'re hungrier now)':'Rematch!';
+  if(window.Arcade)Arcade.board($('board'),'hungry-phoebe',ph.pts,(won?'won':'lost')+' round '+(round+(won?0:1)),ph.pts+' pts');
+  $('over').classList.add('on')}
+$('go').addEventListener('click',()=>{audio();size();$('intro').classList.remove('on');newGame()});
+$('again').addEventListener('click',()=>{$('over').classList.remove('on');newGame()});
+requestAnimationFrame(loop);
+}
+</script>
+<div id="upd" role="status" style="display:none;position:fixed;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));z-index:50;background:#1b1f23;color:#fff;border-radius:14px;padding:10px 14px;font:800 15px Nunito,system-ui,sans-serif;align-items:center;gap:10px;box-shadow:0 6px 20px #0006">
+<span style="flex:1">A new version of this game is ready.</span>
+<button id="updBtn" style="min-height:44px;padding:6px 16px;border:0;border-radius:10px;background:#ffd400;color:#1b1f23;font:800 15px Nunito,sans-serif;cursor:pointer">Update</button>
+</div>
+<script>
+{
+const hash=t=>{let x=0;for(let i=0;i<t.length;i++)x=(x*31+t.charCodeAt(i))|0;return x};
+const get=()=>fetch(location.pathname,{cache:'no-store'}).then(r=>r.ok?r.text():null).then(t=>t&&hash(t)).catch(()=>null);
+let base=null;get().then(v=>base=v);
+const check=()=>{if(base===null)return;get().then(v=>{if(v!==null&&v!==base)document.getElementById('upd').style.display='flex'})};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check()});
+addEventListener('pageshow',e=>{if(e.persisted)check()});
+document.getElementById('updBtn').addEventListener('click',()=>location.reload());
+}
+</script>
+</body>
+</html>
