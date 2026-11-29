@@ -1,6 +1,6 @@
 // Dad's Arcade shared leaderboard. Paste the Apps Script web app URL below.
 (() => {
-  const URL = '';
+  const URL = 'https://script.google.com/macros/s/AKfycbwgngbp-OyoMOmOAfIuwQFfMdRnr-ufGCfbHvfNLF4bCesDxRgjTNrj4LpYxkVSip3CaA/exec';
 
   const css = `
   .ab{margin:12px 0 4px;text-align:left;font-family:Nunito,system-ui,sans-serif}
