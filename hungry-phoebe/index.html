@@ -58,9 +58,9 @@ h1{font-size:clamp(40px,12vw,58px);text-align:center;color:var(--tealD);text-sha
     <div class="ov on" id="intro"><div class="card">
       <svg id="face" viewBox="0 0 120 120" aria-label="Phoebe in her teal hoodie"></svg>
       <h2>Snack Attack!</h2>
-      <p>Snacks are spilling onto the rug, and Phoebe has competition: Peño, the neighbor's cat and the Roomba.</p>
+      <p>Snacks are spilling onto the rug, and Phoebe has competition: Peño, Tigger (chunky, and scared of everything) and the Roomba.</p>
       <p><b>Tap anywhere to chomp.</b> Bacon and golden cheese are worth the most. Socks are worth nothing (but she'll eat them anyway).</p>
-      <p style="font-size:14px;color:var(--soft)">If someone walks past the window, Phoebe <i>has</i> to bark at them. She can't help it.</p>
+      <p style="font-size:14px;color:var(--soft)">If someone walks past the window, Phoebe <i>has</i> to bark at them. She can't help it. Upside: her barking scares Tigger stiff.</p>
       <button class="btn" id="go">Dinner time!</button>
     </div></div>
     <div class="ov" id="over"><div class="card">
@@ -95,7 +95,7 @@ $('face').innerHTML=`<circle cx="60" cy="60" r="57" fill="#f4ead8"/>
 const PL=[
  {id:'phoebe',name:'Phoebe',c:'#5f9a94',ang:Math.PI/2},
  {id:'peno',name:'Peño',c:'#7d1d2c',ang:Math.PI},
- {id:'cat',name:'The Cat',c:'#2b2b33',ang:-Math.PI/2},
+ {id:'cat',name:'Tigger',c:'#7a6248',ang:-Math.PI/2},
  {id:'roomba',name:'Roomba',c:'#8a8a94',ang:0}
 ];
 const FOOD=[
@@ -143,7 +143,7 @@ function update(dt){if(!G)return;const g=G.on?geo():null;if(!g)return;G.t+=dt;
     const sp=Math.hypot(it.vx,it.vy);if(sp<g.R*.25){const a=Math.random()*Math.PI*2;it.vx+=Math.cos(a)*g.R*.4*dt*3;it.vy+=Math.sin(a)*g.R*.4*dt*3}
     const dx=it.x-g.cx,dy=it.y-g.cy,d=Math.hypot(dx,dy),lim=g.R*.93-it.r*g.R;
     if(d>lim){const nx=dx/d,ny=dy/d,dot=it.vx*nx+it.vy*ny;it.vx-=2*dot*nx;it.vy-=2*dot*ny;it.vx*=.9;it.vy*=.9;it.x=g.cx+nx*lim;it.y=g.cy+ny*lim}}
-  for(const c of G.ch){if(c.cd>0)c.cd-=dt;if(c.bark>0)c.bark-=dt;if(c.ext>0){c.ext+=dt;if(c.ext>.26)c.ext=0}
+  for(const c of G.ch){if(c.cd>0)c.cd-=dt;if(c.id==='cat'){c.scared=G.ch[0].bark>0?1:0;if(c.scared)c.cd=Math.max(c.cd,.15)}if(c.bark>0)c.bark-=dt;if(c.ext>0){c.ext+=dt;if(c.ext>.26)c.ext=0}
     const tp=tip(c);
     if(c.ext>0&&tp.e>.4){for(const it of G.items){if(it.gone)continue;if(Math.hypot(it.x-tp.x,it.y-tp.y)<g.R*.2){it.gone=true;c.pts+=it.pts;c.eaten++;
       if(c.id==='phoebe'){sNom(it.pts);if(it.k==='sock')G.socks++;if(it.say&&Math.random()<.8)toast(it.say);else if(it.gold)toast(it.say);if(it.gold){sDing();haptic([40,60,40])}}}}}
@@ -161,17 +161,21 @@ function head(c,tp,g){const d=dirOf(c),a=Math.atan2(-d.y,-d.x),u=g.R*.24;const o
   ctx.fillStyle='#0002';ctx.beginPath();ctx.ellipse(-u*.6,u*.1,u*1.3,u*.95,0,0,7);ctx.fill();
   if(c.id==='roomba'){ctx.fillStyle='#45454d';ctx.beginPath();ctx.arc(-u*.4,0,u*1.05,0,7);ctx.fill();ctx.fillStyle='#8a8a94';ctx.beginPath();ctx.arc(-u*.4,0,u*.85,0,7);ctx.fill();
     ctx.fillStyle='#1b1b20';ctx.beginPath();ctx.ellipse(u*.35,0,u*.18+open*u*.12,u*.55,0,0,7);ctx.fill();ctx.fillStyle=Math.sin(G.t*6)>0?'#4cff7a':'#1a7a3a';ctx.beginPath();ctx.arc(-u*.7,0,u*.1,0,7);ctx.fill();ctx.restore();return}
-  const P={phoebe:{fur:'#d6a165',ear:'#9a6a3a',muz:'#f0dcc0',hood:'#5f9a94',blaze:1},peno:{fur:'#c9874a',ear:'#8a4f2a',muz:'#3a2a22',hood:'#7d1d2c'},cat:{fur:'#2b2b33',ear:'#2b2b33',muz:'#3a3a44',cat:1}}[c.id];
+  const P={phoebe:{fur:'#d6a165',ear:'#9a6a3a',muz:'#f0dcc0',hood:'#5f9a94',blaze:1},peno:{fur:'#c9874a',ear:'#8a4f2a',muz:'#3a2a22',hood:'#7d1d2c'},cat:{fur:'#7a6248',ear:'#5e4a36',muz:'#f3ece2',cat:1,tabby:1}}[c.id];
   if(P.hood){ctx.fillStyle=P.hood;ctx.beginPath();ctx.ellipse(-u*1.25,0,u*.6,u*1.05,0,0,7);ctx.fill()}
   ctx.fillStyle=P.ear;if(P.cat){for(const s of[-1,1]){ctx.beginPath();ctx.moveTo(-u*.6,s*u*.35);ctx.lineTo(-u*1.05,s*u*.95);ctx.lineTo(-u*.25,s*u*.75);ctx.fill()}}
   else for(const s of[-1,1]){ctx.beginPath();ctx.ellipse(-u*.65,s*u*.72,u*.45,u*.2,s*.4,0,7);ctx.fill()}
   ctx.fillStyle=P.fur;ctx.beginPath();ctx.ellipse(-u*.45,0,u*.7,u*.66,0,0,7);ctx.fill();
   if(P.blaze){ctx.fillStyle='#f6ecd9';ctx.beginPath();ctx.moveTo(-u*1.05,0);ctx.lineTo(-u*.1,-u*.12);ctx.lineTo(-u*.1,u*.12);ctx.fill()}
+  if(P.tabby){ctx.strokeStyle='#3e3024';ctx.lineWidth=u*.07;ctx.lineCap='round';for(const s of[-1,0,1]){ctx.beginPath();ctx.moveTo(-u*.95,s*u*.2);ctx.lineTo(-u*.55,s*u*.14);ctx.stroke()}for(const s of[-1,1]){ctx.beginPath();ctx.moveTo(-u*.2,s*u*.62);ctx.lineTo(-u*.5,s*u*.5);ctx.stroke()}
+    ctx.fillStyle='#e8ddd0';for(const s of[-1,1]){ctx.beginPath();ctx.ellipse(-u*.05,s*u*.62,u*.22,u*.12,0,0,7);ctx.fill()}}
   ctx.fillStyle=P.muz;ctx.beginPath();ctx.ellipse(u*.15,-open*u*.18,u*.42,u*.3,0,0,7);ctx.fill();
   if(open>0){ctx.fillStyle='#7a1f2a';ctx.beginPath();ctx.ellipse(u*.2,open*u*.12,u*.36,u*.08+open*u*.22,0,0,7);ctx.fill();ctx.fillStyle=P.muz;ctx.beginPath();ctx.ellipse(u*.15,open*u*.38,u*.36,u*.16,0,0,7);ctx.fill()}
-  ctx.fillStyle=P.cat?'#e6c34a':'#2a1a12';ctx.beginPath();ctx.ellipse(u*.48,-open*u*.18,u*.1,u*.12,0,0,7);ctx.fill();
-  for(const s of[-1,1]){ctx.fillStyle=P.cat?'#e6c34a':'#2a1a12';ctx.beginPath();ctx.arc(-u*.35,s*u*.3,u*.09,0,7);ctx.fill()}
+  ctx.fillStyle=P.cat?'#e8a3a0':'#2a1a12';ctx.beginPath();ctx.ellipse(u*.48,-open*u*.18,u*.08,u*.1,0,0,7);ctx.fill();
+  const big=c.scared>0?1.5:1;for(const s of[-1,1]){if(P.cat){ctx.fillStyle='#b8c46a';ctx.beginPath();ctx.arc(-u*.35,s*u*.3,u*.11*big,0,7);ctx.fill();ctx.fillStyle='#1b1b14';ctx.beginPath();ctx.ellipse(-u*.35,s*u*.3,u*.04*big,u*.08*big,0,0,7);ctx.fill()}else{ctx.fillStyle='#2a1a12';ctx.beginPath();ctx.arc(-u*.35,s*u*.3,u*.09,0,7);ctx.fill()}}
+  if(P.cat){ctx.strokeStyle='#ffffffcc';ctx.lineWidth=1.2;for(const s of[-1,1])for(const k of[-1,0,1]){ctx.beginPath();ctx.moveTo(u*.3,s*u*.2);ctx.lineTo(u*.75,s*(u*.35+k*u*.12));ctx.stroke()}}
   ctx.restore();
+  if(c.scared>0){ctx.fillStyle='#fff';ctx.strokeStyle='#22302b';ctx.lineWidth=3;ctx.font=`${g.R*.13}px Chewy,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';const bx=tp.x+g.R*.4,by=tp.y-g.R*.02;ctx.strokeText('eep!',bx,by);ctx.fillText('eep!',bx,by)}
   if(c.bark>0){ctx.fillStyle='#fff';ctx.strokeStyle='#22302b';ctx.lineWidth=3;ctx.font=`${g.R*.16}px Chewy,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';const bx=tp.x+(c.id==='phoebe'?g.R*.55:0),by=tp.y-g.R*.1;ctx.strokeText('WOOF!',bx,by);ctx.fillText('WOOF!',bx,by)}}
 
 function draw(){if(!W)return;const g=geo();ctx.clearRect(0,0,W,H);
@@ -191,7 +195,7 @@ function loop(now){const dt=Math.min(.04,(now-(last||now))/1000);last=now;if(G&&
 function finish(){G.on=false;const ph=G.ch[0];const order=[...G.ch].sort((a,b)=>b.pts-a.pts);const won=order[0].id==='phoebe';
   $('oTitle').textContent=won?'Phoebe wins!':order[0].name+' wins!';
   $('stand').innerHTML=order.map((c,i)=>`<li class="${c.id==='phoebe'?'me':''}"><span>${['🥇','🥈','🥉','4.'][i]} ${c.name}</span><b>${c.pts}</b></li>`).join('');
-  const lines={phoebe:'Kimmy says the diet starts Monday. (It does not.)',peno:'Peño out-ate Phoebe. She will be barking about this at the window for weeks.',cat:'The cat won. The cat didn\'t even want it. It just didn\'t want Phoebe to have it.',roomba:'The Roomba won. It also ate three socks, a Lego and a phone charger.'};
+  const lines={phoebe:'Kimmy says the diet starts Monday. (It does not.)',peno:'Peño out-ate Phoebe. She will be barking about this at the window for weeks.',cat:'Tigger won. Chunky, scared of everything, and somehow still undefeated at snacks.',roomba:'The Roomba won. It also ate three socks, a Lego and a phone charger.'};
   $('verdict').textContent=lines[order[0].id];
   const oz=(ph.pts*.2).toFixed(1);$('weigh').textContent=`Phoebe's weigh-in: +${oz} oz · Woofs at the window: ${G.woofs}${G.socks?` · Socks eaten: ${G.socks}`:''}`;
   if(won)round++;
