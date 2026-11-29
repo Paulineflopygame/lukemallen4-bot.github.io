@@ -24,17 +24,17 @@ body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% -10%,#5b
 .wrap{max-width:820px;margin:0 auto;padding:28px 16px 40px}
 h1{font:clamp(38px,11vw,60px)/1 Bungee,sans-serif;text-align:center;margin:0;color:#ffd400;text-shadow:0 0 18px #ffd40080,4px 4px 0 #e0342f}
 .sub{text-align:center;color:var(--soft);font-weight:700;margin:10px 0 24px}
-.grid{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
-@media(min-width:680px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-a.game{display:block;text-decoration:none;border-radius:26px;overflow:hidden;color:#10302c;box-shadow:0 10px 0 #0006;transition:transform .15s}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:680px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+a.game{position:relative;display:block;text-decoration:none;border-radius:18px;overflow:hidden;color:#10302c;box-shadow:0 5px 0 #0006;transition:transform .15s}
 a.game:active{transform:translateY(4px)}
 a.game:focus-visible{outline:4px solid #ffd400;outline-offset:4px}
 @media(prefers-reduced-motion:reduce){a.game{transition:none}}
-.art{height:190px;display:block;width:100%;object-fit:cover;background:#0002}
-.new{display:inline-block;margin-left:8px;font:13px Bungee,sans-serif;background:#ffd400;color:#1b1f23;border-radius:8px;padding:2px 8px;vertical-align:middle}
+.art{aspect-ratio:1/1;height:auto;display:block;width:100%;object-fit:cover;background:#0002}
+.new{position:absolute;top:6px;right:6px;font:13px Bungee,sans-serif;background:#ffd400;color:#1b1f23;border-radius:8px;padding:2px 8px;vertical-align:middle}
 .checked{text-align:center;color:var(--soft);font-size:13px;margin-top:8px}
-.info{padding:16px 18px 18px}
-.info h2{margin:0;font-size:32px;line-height:1.05}
+.info{padding:8px 8px 10px;text-align:center}
+.info h2{margin:0;font-size:16px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .info p{margin:6px 0 12px;font-weight:700}
 .play{display:inline-block;font:18px Bungee,sans-serif;padding:10px 22px;border-radius:14px;color:#fff}
 .fame{margin-top:28px;background:#ffffff12;border:3px solid #ffd400;border-radius:22px;padding:16px}
@@ -93,9 +93,9 @@ let lastGames=null,pageHash=null;
 let seen=[];try{seen=JSON.parse(localStorage.getItem('arcadeSeen')||'[]')}catch(e){}
 function render(list){
   grid.innerHTML=list.map(g=>{const isNew=seen.length&&!seen.includes(g.href);
-    return `<a class="game" href="${esc(g.href)}" style="background:${esc(g.bg)};color:${esc(g.ink)}">
+    return `<a class="game" href="${esc(g.href)}" title="${esc(g.blurb)}" aria-label="Play ${esc(g.title)}" style="background:${esc(g.bg)};color:${esc(g.ink)}">
       <img class="art" src="${esc(g.art)}?v=${hash(JSON.stringify(g))}" alt="">
-      <div class="info"><h2 style="font-family:'${esc(g.titleFont)}',sans-serif;color:${esc(g.titleColor)}">${esc(g.title)}${isNew?'<span class="new">New!</span>':''}</h2><p>${esc(g.blurb)}</p><span class="play" style="background:${esc(g.button)}">Play</span></div></a>`}).join('');
+      ${isNew?'<span class="new">New!</span>':''}<div class="info"><h2 style="font-family:'${esc(g.titleFont)}',sans-serif;color:${esc(g.titleColor)}">${esc(g.title)}</h2></div></a>`}).join('');
   try{localStorage.setItem('arcadeSeen',JSON.stringify(list.map(g=>g.href)))}catch(e){}
 }
 async function check(){
