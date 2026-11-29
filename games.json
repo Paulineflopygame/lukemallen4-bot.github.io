@@ -1,0 +1,24 @@
+[
+  {
+    "title": "Open Wide!",
+    "href": "/open-wide-/",
+    "art": "art/open-wide.svg",
+    "blurb": "Pull the popcorn, the floss and the gossip about Linda out of four very nervous patients. Don't touch the gums.",
+    "bg": "#bfeee3",
+    "ink": "#10302c",
+    "titleColor": "#24a897",
+    "titleFont": "Lilita One",
+    "button": "#e02f2f"
+  },
+  {
+    "title": "Can Toss",
+    "href": "/can-toss/",
+    "art": "art/can-toss.svg",
+    "blurb": "Work the route, grab the cans, dodge the dog, and keep Karen off the phone with dispatch.",
+    "bg": "#ffd400",
+    "ink": "#1b1f23",
+    "titleColor": "#2e7d4f",
+    "titleFont": "Bungee",
+    "button": "#2e7d4f"
+  }
+]
