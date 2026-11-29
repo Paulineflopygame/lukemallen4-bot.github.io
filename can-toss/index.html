@@ -70,12 +70,14 @@ h1{font-size:clamp(36px,11vw,50px);text-align:center;color:var(--hv);text-shadow
       <div class="stats" id="stats"></div>
       <div class="verdict" id="verdict"></div>
       <ol class="log" id="log"></ol>
+      <div id="board"></div>
       <button class="btn" id="again">Run it again</button>
     </div></div>
   </div>
   <p class="how">The truck speeds up as the route goes on. Clean grabs in a row build your combo.</p>
   <a class="back" href="/">← Back to Dad's Arcade</a>
 </main>
+<script src="/scores.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -204,6 +206,7 @@ function end(){G.on=false;G.ending=0;
   $('stats').innerHTML=[[G.score.toLocaleString(),'Score'],[G.dumped,'Cans dumped'],[G.perfects,'Perfect grabs'],[G.best,'Best streak']].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
   $('verdict').textContent=G.score<200?'Rookie. Even the raccoons are unimpressed.':G.score<600?'Solid route. Dispatch only called three times, which is a record.':G.score<1200?'Bin Whisperer. Cans fear and respect you.':'Route Legend. Little kids wave at the truck, and you honk back.';
   const log=$('log');log.innerHTML='';G.comp.forEach(s=>{const li=document.createElement('li');li.textContent=s;log.append(li)});
+  if(window.Arcade)Arcade.board($('board'),'can-toss',G.score,G.dumped+' cans',G.score.toLocaleString());
   $('over').classList.add('on')}
 $('go').addEventListener('click',start);$('again').addEventListener('click',start);
 reset();requestAnimationFrame(loop);

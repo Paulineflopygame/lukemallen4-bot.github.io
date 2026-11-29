@@ -67,12 +67,14 @@ h1{font-size:clamp(34px,10vw,48px);text-align:center;color:var(--brick);text-sha
       <p id="oWhy"></p>
       <div class="stats" id="stats"></div>
       <div class="verdict" id="verdict"></div>
+      <div id="board"></div>
       <button class="btn" id="again">Hop again</button>
     </div></div>
   </div>
   <p class="how">Tap anywhere (or press space) to hop. Gaps get tighter the farther you go.</p>
   <a class="back" href="/">← Back to Dad's Arcade</a>
 </main>
+<script src="/scores.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -171,7 +173,8 @@ function gameOver(){const sc=S.score;
   $('oTitle').textContent=sc>=best&&sc>0?'New Best!':'Sooted!';$('oWhy').textContent=S.why;
   $('stats').innerHTML=[[sc,'Chimneys'],[S.tips,'Tips'],[best,'Best']].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
   $('verdict').textContent=sc<5?'Apprentice Sweep. Still coughing.':sc<15?'Journeyman Sweep. Respectable soot coverage.':sc<30?'Master Sweep. Chimneys tremble at your name.':'Legend of the Rooftops. Santa asked for your number.';
-  $('over').classList.add('on');setTimeout(()=>$('again').focus(),50)}
+  if(window.Arcade)Arcade.board($('board'),'chimney-hop',sc,S.tips+' tips',sc+(sc===1?' chimney':' chimneys'));
+  $('over').classList.add('on')}
 $('go').addEventListener('click',start);$('again').addEventListener('click',start);
 reset();hud();requestAnimationFrame(loop);
 }

@@ -8,7 +8,8 @@
     "ink": "#10302c",
     "titleColor": "#24a897",
     "titleFont": "Lilita One",
-    "button": "#e02f2f"
+    "button": "#e02f2f",
+    "id": "open-wide"
   },
   {
     "title": "Can Toss",
@@ -19,7 +20,8 @@
     "ink": "#1b1f23",
     "titleColor": "#2e7d4f",
     "titleFont": "Bungee",
-    "button": "#2e7d4f"
+    "button": "#2e7d4f",
+    "id": "can-toss"
   },
   {
     "title": "Chimney Hop",
@@ -30,7 +32,8 @@
     "ink": "#1d2347",
     "titleColor": "#b5452f",
     "titleFont": "Rye",
-    "button": "#1d2347"
+    "button": "#1d2347",
+    "id": "chimney-hop"
   },
   {
     "title": "High & Tight",
@@ -41,6 +44,7 @@
     "ink": "#22261a",
     "titleColor": "#4b5320",
     "titleFont": "Black Ops One",
-    "button": "#c8262f"
+    "button": "#c8262f",
+    "id": "high-and-tight"
   }
 ]

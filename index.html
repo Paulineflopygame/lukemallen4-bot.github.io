@@ -35,6 +35,16 @@ a.game:focus-visible{outline:4px solid #ffd400;outline-offset:4px}
 .info h2{margin:0;font-size:32px;line-height:1.05}
 .info p{margin:6px 0 12px;font-weight:700}
 .play{display:inline-block;font:18px Bungee,sans-serif;padding:10px 22px;border-radius:14px;color:#fff}
+.fame{margin-top:28px;background:#ffffff12;border:3px solid #ffd400;border-radius:22px;padding:16px}
+.fame h2{font:26px Bungee,sans-serif;color:#ffd400;text-align:center;margin:0 0 10px}
+.fgrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.fg{background:#0003;border-radius:14px;padding:10px 12px}
+.fg h3{margin:0 0 6px;font-size:17px}
+.fg ol{margin:0;padding:0;list-style:none}
+.fg li{display:flex;justify-content:space-between;gap:8px;padding:3px 0;font-weight:700}
+.fg li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fg li b{white-space:nowrap;color:#ffd400}
+.fg .none{opacity:.7;font-size:14px}
 .tip{margin-top:26px;text-align:center;color:var(--soft);font-size:15px}
 </style>
 </head>
@@ -43,9 +53,11 @@ a.game:focus-visible{outline:4px solid #ffd400;outline-offset:4px}
   <h1>Dad's Arcade</h1>
   <p class="sub">Pick your shift.</p>
   <div class="grid" id="grid"><p class="sub">Loading games…</p></div>
+  <section class="fame" id="fame" hidden><h2>Hall of Fame</h2><div class="fgrid" id="fgrid"></div></section>
   <p class="tip">On iPhone, tap Share and choose Add to Home Screen to get Dad's Arcade as an app icon.</p>
   <p class="checked" id="checked"></p>
 </main>
+<script src="/scores.js"></script>
 <script>
 {
 const grid=document.getElementById('grid'),checked=document.getElementById('checked');
@@ -66,8 +78,16 @@ async function check(){
     if(page){const h=hash(page);if(pageHash!==null&&h!==pageHash){location.reload();return}pageHash=h}
     const txt=await fetch('games.json',{cache:'no-store'}).then(r=>r.text());
     if(txt!==lastGames){lastGames=txt;render(JSON.parse(txt))}
+    fame(JSON.parse(txt));
     checked.textContent='Checked for new games at '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
   }catch(e){if(lastGames===null)grid.innerHTML='<p class="sub">Couldn\'t load the games. Check your connection and reopen.</p>'}
+}
+async function fame(list){
+  if(!window.Arcade||!Arcade.ready)return;
+  try{const r=await Arcade.all();if(!r.ok)return;const medal=['🥇','🥈','🥉'];
+    document.getElementById('fgrid').innerHTML=list.map(g=>{const top=(r.games||{})[g.id]||[];
+      return `<div class="fg"><h3>${esc(g.title)}</h3>${top.length?'<ol>'+top.map((t,i)=>`<li><span>${medal[i]} ${esc(t.name)}</span><b>${esc(Number(t.score).toLocaleString())}</b></li>`).join('')+'</ol>':'<p class="none">No champ yet. Go claim it.</p>'}</div>`}).join('');
+    document.getElementById('fame').hidden=false}catch(e){}
 }
 check();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check()});

@@ -67,6 +67,7 @@ h1{font-size:clamp(38px,11vw,52px);text-align:center;color:var(--od);text-shadow
       <h2 id="iName"></h2>
       <p class="quote" id="iQuote"></p>
       <p id="iBrief"></p>
+      <div id="board"></div>
       <button class="btn" id="go">Fire up the clippers</button>
     </div></div>
     <div class="ov" id="insp"><div class="card">
@@ -80,6 +81,7 @@ h1{font-size:clamp(38px,11vw,52px);text-align:center;color:var(--od);text-shadow
   <p class="how">Hold and drag to buzz. Clippers cut just above your finger. Buzz everything except the dashed patch on top, and watch the ears and the mole.</p>
   <a class="back" href="/">← Back to Dad's Arcade</a>
 </main>
+<script src="/scores.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -136,7 +138,7 @@ function build(){const rc=RECRUITS[idx],g=geo(),cells=[];let buzzN=0,keepN=0;
 function shade(hex){const n=parseInt(hex.slice(1),16),k=.85+Math.random()*.3;const c=[n>>16,(n>>8)&255,n&255].map(x=>Math.min(255,Math.round(x*k)));return `rgb(${c})`}
 function hud(){if(!G)return;$('hTime').textContent=Math.max(0,Math.ceil(G.t));$('hBuzz').textContent=Math.round(100*G.cut/Math.max(1,G.buzzN))+'%';$('hNick').textContent=G.nicks;$('hCoin').textContent=coins}
 
-function showIntro(){build();const rc=G.rc;$('iRank').textContent=rc.rank+' · Recruit '+(idx+1)+' of '+RECRUITS.length+(round?` · Round ${round+1}`:'');$('iName').textContent=rc.name;$('iQuote').textContent=rc.quote;$('iBrief').textContent=rc.brief+` You have ${Math.ceil(G.t)} seconds.`;$('intro').classList.add('on');$('done').classList.remove('on');hud()}
+function showIntro(){$('board').innerHTML='';build();const rc=G.rc;$('iRank').textContent=rc.rank+' · Recruit '+(idx+1)+' of '+RECRUITS.length+(round?` · Round ${round+1}`:'');$('iName').textContent=rc.name;$('iQuote').textContent=rc.quote;$('iBrief').textContent=rc.brief+` You have ${Math.ceil(G.t)} seconds.`;$('intro').classList.add('on');$('done').classList.remove('on');hud()}
 function begin(){if(!G)return;audio();size();build();G.on=true;$('intro').classList.remove('on');$('done').classList.add('on');sWhistle()}
 
 const at=e=>{const b=cv.getBoundingClientRect();const off=e.pointerType==='touch'?52:0;return{x:e.clientX-b.left,y:e.clientY-b.top-off}};
@@ -205,7 +207,8 @@ $('next').addEventListener('click',()=>{$('insp').classList.remove('on');
   if(idx===RECRUITS.length-1){shiftEnd();return}idx++;showIntro()});
 function shiftEnd(){const r=coins>=12?'Command Sergeant Major of Clippers. The base runs on your fades.':coins>=7?'Squared-away barber. The line out the door is your fault.':coins>=3?'Getting there. The recruits only flinch a little.':'Rough day. Somebody hide the clippers.';
   $('iRank').textContent='End of shift';$('iName').textContent=`${coins} challenge coins`;$('iQuote').textContent=r;$('iBrief').textContent='Another bus of recruits just pulled up. They\'re hairier, and you get less time.';$('go').textContent='Next busload';
-  $('go').onclick=()=>{$('go').onclick=null;$('go').textContent='Fire up the clippers';round++;idx=0;showIntro()};$('intro').classList.add('on');G=null}
+  $('go').onclick=()=>{$('go').onclick=null;$('go').textContent='Fire up the clippers';round++;idx=0;showIntro()};$('intro').classList.add('on');G=null;
+  if(window.Arcade)Arcade.board($('board'),'high-and-tight',coins,'busload '+(round+1),coins+(coins===1?' coin':' coins'))}
 function loop(now){const dt=Math.min(.05,(now-(last||now))/1000);last=now;if(W){update(dt);draw(now)}requestAnimationFrame(loop)}
 showIntro();requestAnimationFrame(loop);
 }
