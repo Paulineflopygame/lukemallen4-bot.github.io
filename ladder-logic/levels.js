@@ -29,6 +29,12 @@
              ints:  { tag, label, start } integer tags, shown as readouts
              show:  { tag, label } extra readouts, e.g. 'Box_CTR.ACC'
              power: true  adds a "Power blip" button to the panel
+             fifos: { tag, len } queues for FFL / FFU (.EM .DN .POS)
+             sorter: a live belt. { motor, speed, len, gap,
+                     scanner: { at, eye, lane }, lanes: [{ n, at, eye, divert }],
+                     end: { at, eye } }. Positions are 0-100 along the belt.
+                     The eyes and scanner lane listed here are driven by the
+                     moving boxes (list them in io.in with kind 'eye' / 'scan').
      tools   instructions allowed: XIC XIO OTE OTL OTU TON CTU RES BRANCH
              ONS GRT LES GEQ LEQ EQU NEQ MOV ADD SUB
      par     instruction count for the "tight code" star
@@ -58,6 +64,10 @@
      ['power']                    power blips: OTEs and TONs clear, OTL bits stay
      ['uncut', tag]               fix the wire / plug the heartbeat back in
      ['chatter', tag, ms, periodMs, endState]  input flickers on/off
+     ['feed', [2, 1, 3, { lane: 2, shiny: true }, { lane: 2, expect: 'end' }]]
+                                  boxes to send down the sorter, in order
+     ['sortrun', maxMs, 'message']  run until every box lands, then check each
+                                  went where it should (its lane, or 'end')
    ===================================================================== */
 
 window.WEEKS = [
@@ -68,7 +78,8 @@ window.WEEKS = [
   { n: 5, name: 'Week 5 · The Line' },
   { n: 6, name: 'Week 6 · Numbers & One-Shots' },
   { n: 7, name: 'Week 7 · On the Floor' },
-  { n: 8, name: 'Week 8 · Troubleshooting' }
+  { n: 8, name: 'Week 8 · Troubleshooting' },
+  { n: 9, name: 'Week 9 · The Sorter' }
 ];
 
 window.LEVELS = [
@@ -1066,6 +1077,216 @@ window.LEVELS = [
     ['tap', 'Reset_PB'], ['wait', 300], ['expect', { Merge_Motor: 0, Jam_Light: 0 }, 'RESET clears JAM but does not start the merge.'],
     ['tap', 'Start_PB'], ['wait', 300], ['expect', { Merge_Motor: 1 }, 'START after the reset: running.'],
     ['tap', 'Stop_PB'], ['wait', 300], ['expect', { Merge_Motor: 0 }, 'And STOP still stops it.']
+  ]
+},
+/* ------------------------------------------------------------ WEEK 9 */
+{
+  id: 'get-in-line', week: 9, kind: 'build',
+  title: 'Get In Line',
+  from: 'Dale, Maintenance Supervisor',
+  story: "Before I let you near the sorter, you need to understand queues. The returns desk scans a box, the system gives it a lane number, and the box goes on a short belt to the next person. They get them in the same order they were scanned. Make a queue: LOAD puts the scanner's lane number in line. NEXT takes the oldest one out and shows it on NOW SERVING. Empty line, NEXT shows 0. Light FULL when the line has 5 waiting.",
+  goal: ['LOAD adds the scanner lane to the back of the line.', 'NEXT takes the oldest one out and puts it on NOW SERVING.', 'NEXT on an empty line shows 0.', 'FULL light when 5 are waiting.'],
+  learn: [
+    { sym: '[FFL]', name: 'FFL · FIFO Load', text: 'First In, First Out. On each false-to-true of its rung, adds the Source to the back of the FIFO. No ONS needed, it only acts on the edge.' },
+    { sym: '[FFU]', name: 'FFU · FIFO Unload', text: 'On each false-to-true, takes the OLDEST value out of the front of the FIFO and puts it in the Destination. Everything else moves up one.' },
+    { sym: '.EM .DN .POS', name: 'FIFO bits', text: '.EM = empty, .DN = full, .POS = how many are in it right now.' }
+  ],
+  io: {
+    in: [
+      { tag: 'Scan_Lane', label: 'SCANNER LANE', kind: 'num', min: 0, max: 9, start: 0 },
+      { tag: 'Load_PB', label: 'LOAD', kind: 'pb', color: 'green' },
+      { tag: 'Next_PB', label: 'NEXT', kind: 'pb', color: 'blue' }
+    ],
+    out: [{ tag: 'Full_Light', label: 'FULL', kind: 'lamp', color: 'amber' }],
+    ints: [{ tag: 'Now_Serving', label: 'NOW SERVING', start: 0 }],
+    fifos: [{ tag: 'Line_FIFO', len: 5 }]
+  },
+  tools: ['XIC', 'XIO', 'OTE', 'ONS', 'EQU', 'NEQ', 'GRT', 'LES', 'MOV', 'FFL', 'FFU', 'RES', 'BRANCH'], par: 6,
+  hint: 'Rung 0: XIC Load_PB, FFL Scan_Lane into Line_FIFO. Rung 1: XIC Next_PB, FFU Line_FIFO into Now_Serving. Rung 2: XIC Line_FIFO.DN, OTE Full_Light.',
+  done: "Returns desk says it's the first time the boxes and the screen have been in the same order. That's a FIFO. You're going to use about a hundred of them on the sorter.",
+  tests: [
+    ['setN', 'Scan_Lane', 3], ['tap', 'Load_PB'], ['setN', 'Scan_Lane', 1], ['tap', 'Load_PB'], ['setN', 'Scan_Lane', 2], ['tap', 'Load_PB'], ['wait', 200],
+    ['expectN', { Now_Serving: 0 }, 'Three loaded, nobody has pressed NEXT yet: NOW SERVING still 0.'],
+    ['tap', 'Next_PB'], ['wait', 200], ['expectN', { Now_Serving: 3 }, 'First NEXT: the first one loaded was lane 3.'],
+    ['press', 'Next_PB'], ['wait', 1000], ['release', 'Next_PB'], ['wait', 200], ['expectN', { Now_Serving: 1 }, 'Holding NEXT is still just one: lane 1.'],
+    ['tap', 'Next_PB'], ['wait', 200], ['expectN', { Now_Serving: 2 }, 'Then lane 2.'],
+    ['tap', 'Next_PB'], ['wait', 200], ['expectN', { Now_Serving: 0 }, 'Line is empty: NOW SERVING shows 0.'],
+    ['setN', 'Scan_Lane', 4], ['tap', 'Load_PB', 4], ['wait', 200], ['expect', { Full_Light: 0 }, 'Four waiting: not full yet.'],
+    ['tap', 'Load_PB'], ['wait', 200], ['expect', { Full_Light: 1 }, 'Five waiting: FULL on.'],
+    ['tap', 'Next_PB'], ['wait', 200], ['expect', { Full_Light: 0 }, 'One served, four left: FULL off.']
+  ]
+},
+{
+  id: 'track-divert', week: 9, kind: 'build',
+  title: 'Track and Divert',
+  from: 'Dale, Maintenance Supervisor',
+  story: "The returns sorter, for real this time. Boxes ride the belt past the scanner, then lane 1's divert, then off the end. Last time I let you get away with one box at a time. Now there are two or three boxes between the scanner and the divert at any moment, so the lane the scanner just read is NOT the lane of the box sitting at the divert. Queue the lanes up as boxes get scanned and pull them off as boxes reach lane 1. Hit SEND or AUTO on the panel to feed boxes in.",
+  goal: ['RUN on: sorter belt runs.', 'Every box for lane 1 diverts into lane 1.', 'Everything else rides to the end.', 'Boxes keep their order on the belt, so the queue stays lined up with them.'],
+  learn: [
+    { sym: '▢▢▢→', name: 'Tracking', text: "Scanner eye goes ON: load the scanner's lane into a FIFO. Lane 1 eye goes ON: unload the front of the FIFO. That's the lane of the box that's actually sitting there." },
+    { sym: '⇘', name: 'The divert', text: 'A box only goes down the lane if the divert is ON while that box is on the lane eye. Fire it for the wrong box and the wrong box goes in.' }
+  ],
+  io: {
+    in: [
+      { tag: 'Run_Sel', label: 'RUN', kind: 'sel', on: 'Run', off: 'Off' },
+      { tag: 'Scan_Eye', label: 'SCANNER EYE', kind: 'eye' },
+      { tag: 'Scan_Lane', label: 'SCANNER LANE', kind: 'scan' },
+      { tag: 'L1_Eye', label: 'LANE 1 EYE', kind: 'eye' }
+    ],
+    out: [
+      { tag: 'Sorter_Motor', label: 'SORTER', kind: 'motor' },
+      { tag: 'Divert1_Sol', label: 'DIVERT 1', kind: 'sol' }
+    ],
+    ints: [{ tag: 'L1_Box', label: 'AT LANE 1', start: 0 }],
+    fifos: [{ tag: 'Trk_FIFO', len: 8 }],
+    sorter: { motor: 'Sorter_Motor', speed: 25, len: 6, gap: 10,
+      scanner: { at: 8, eye: 'Scan_Eye', lane: 'Scan_Lane' },
+      lanes: [{ n: 1, at: 52, eye: 'L1_Eye', divert: 'Divert1_Sol' }] }
+  },
+  tools: ['XIC', 'XIO', 'OTE', 'ONS', 'EQU', 'NEQ', 'GRT', 'LES', 'MOV', 'FFL', 'FFU', 'RES', 'TON', 'BRANCH'], par: 9,
+  hint: 'Rung 0: XIC Run_Sel, OTE Sorter_Motor. Rung 1: XIC Scan_Eye, FFL Scan_Lane into Trk_FIFO. Rung 2: XIC L1_Eye, FFU Trk_FIFO into L1_Box. Rung 3: XIC L1_Eye, EQU L1_Box 1, OTE Divert1_Sol.',
+  done: "Ran two hundred returns through it this afternoon. Zero in the wrong place. You're tracking boxes now. That's the job.",
+  tests: [
+    ['set', 'Run_Sel', 1], ['wait', 300], ['expect', { Sorter_Motor: 1 }, 'RUN on: the sorter belt runs.'],
+    ['feed', [1, 2, 1, 1, 3, 1, 2, 2, 1]], ['sortrun', 40000, 'Nine boxes, mixed lanes. Every lane 1 box goes down lane 1, everything else rides to the end.'],
+    ['feed', [2, 2, 2, 1, 1]], ['sortrun', 40000, 'Another batch: three for the end, then two for lane 1.'],
+    ['set', 'Run_Sel', 0], ['wait', 300], ['expect', { Sorter_Motor: 0 }, 'RUN off: belt stops.']
+  ]
+},
+{
+  id: 'pass-it-on', week: 9, kind: 'build',
+  title: 'Pass It On',
+  from: 'Dale, Maintenance Supervisor',
+  story: "They added lane 2. Same idea, but now lane 2 needs to know which boxes made it past lane 1. A box that doesn't divert at lane 1 keeps going, so its lane number needs to keep going too. One FIFO from the scanner to lane 1, a second FIFO from lane 1 to lane 2.",
+  goal: ['Lane 1 boxes divert at lane 1, lane 2 boxes at lane 2.', 'Everything else to the end.', 'A box that passes lane 1 gets passed on to the lane 2 queue.'],
+  learn: [
+    { sym: '[FFU]→[FFL]', name: 'Chained FIFOs', text: 'At each divert: unload the front of this section\'s FIFO. If it is not for this lane, load that same number into the next section\'s FIFO. The boxes and the numbers move down the line together.' }
+  ],
+  io: {
+    in: [
+      { tag: 'Run_Sel', label: 'RUN', kind: 'sel', on: 'Run', off: 'Off' },
+      { tag: 'Scan_Eye', label: 'SCANNER EYE', kind: 'eye' },
+      { tag: 'Scan_Lane', label: 'SCANNER LANE', kind: 'scan' },
+      { tag: 'L1_Eye', label: 'LANE 1 EYE', kind: 'eye' },
+      { tag: 'L2_Eye', label: 'LANE 2 EYE', kind: 'eye' }
+    ],
+    out: [
+      { tag: 'Sorter_Motor', label: 'SORTER', kind: 'motor' },
+      { tag: 'Divert1_Sol', label: 'DIVERT 1', kind: 'sol' },
+      { tag: 'Divert2_Sol', label: 'DIVERT 2', kind: 'sol' }
+    ],
+    ints: [{ tag: 'L1_Box', label: 'AT LANE 1', start: 0 }, { tag: 'L2_Box', label: 'AT LANE 2', start: 0 }],
+    fifos: [{ tag: 'Trk1_FIFO', len: 8 }, { tag: 'Trk2_FIFO', len: 8 }],
+    sorter: { motor: 'Sorter_Motor', speed: 25, len: 6, gap: 10,
+      scanner: { at: 8, eye: 'Scan_Eye', lane: 'Scan_Lane' },
+      lanes: [{ n: 1, at: 42, eye: 'L1_Eye', divert: 'Divert1_Sol' }, { n: 2, at: 72, eye: 'L2_Eye', divert: 'Divert2_Sol' }] }
+  },
+  tools: ['XIC', 'XIO', 'OTE', 'ONS', 'EQU', 'NEQ', 'GRT', 'LES', 'MOV', 'FFL', 'FFU', 'RES', 'TON', 'BRANCH'], par: 17,
+  hint: 'Rungs 0-3 like WO-133 but with Trk1_FIFO. Rung 4: XIC L1_Eye, NEQ L1_Box 1, FFL L1_Box into Trk2_FIFO. Rung 5: XIC L2_Eye, FFU Trk2_FIFO into L2_Box. Rung 6: XIC L2_Eye, EQU L2_Box 2, OTE Divert2_Sol.',
+  done: "Two lanes, no mistakes. The integrator wanted forty grand to add lane 2. I'm not going to tell him.",
+  tests: [
+    ['set', 'Run_Sel', 1], ['wait', 300],
+    ['feed', [2, 1, 3, 2, 2, 1, 1, 3, 2, 1]], ['sortrun', 50000, 'Ten boxes for lanes 1, 2 and the end: every one lands where it should.'],
+    ['feed', [3, 3, 2, 3, 1, 2]], ['sortrun', 50000, 'Next batch: still every box in the right place.']
+  ]
+},
+{
+  id: 'phantom-box', week: 9, kind: 'debug',
+  title: 'Phantom Box',
+  from: 'Dale, Maintenance Supervisor',
+  story: "Your two-lane sorter worked great for a week. Then the shiny totes showed up from the new vendor. Every time one goes past a lane eye, that box goes to the wrong place, AND every box after it is wrong too, until someone clears the queues. Turn on SHINY on the panel and watch the lane eyes when one goes by.",
+  goal: ['Every box lands in the right place, shiny totes included.', 'A glint on a lane eye must not unload the queue twice.'],
+  learn: [
+    { sym: '⇉', name: 'Why everything after it is wrong', text: 'If the eye chatters, the FFU fires two or three times for one box. Now the queue is ahead of the belt, and every box after it gets somebody else\'s lane.' },
+    { sym: '[TON]', name: 'Same cure as the Glint', text: 'Debounce the lane eyes with a short TON and run the FFU, the divert and the pass-along off the timer .DN instead of the raw eye.' }
+  ],
+  io: {
+    in: [
+      { tag: 'Run_Sel', label: 'RUN', kind: 'sel', on: 'Run', off: 'Off' },
+      { tag: 'Scan_Eye', label: 'SCANNER EYE', kind: 'eye' },
+      { tag: 'Scan_Lane', label: 'SCANNER LANE', kind: 'scan' },
+      { tag: 'L1_Eye', label: 'LANE 1 EYE', kind: 'eye' },
+      { tag: 'L2_Eye', label: 'LANE 2 EYE', kind: 'eye' }
+    ],
+    out: [
+      { tag: 'Sorter_Motor', label: 'SORTER', kind: 'motor' },
+      { tag: 'Divert1_Sol', label: 'DIVERT 1', kind: 'sol' },
+      { tag: 'Divert2_Sol', label: 'DIVERT 2', kind: 'sol' }
+    ],
+    ints: [{ tag: 'L1_Box', label: 'AT LANE 1', start: 0 }, { tag: 'L2_Box', label: 'AT LANE 2', start: 0 }],
+    fifos: [{ tag: 'Trk1_FIFO', len: 8 }, { tag: 'Trk2_FIFO', len: 8 }],
+    timers: ['L1_DB', 'L2_DB'],
+    sorter: { motor: 'Sorter_Motor', speed: 25, len: 6, gap: 10, shiny: true,
+      scanner: { at: 8, eye: 'Scan_Eye', lane: 'Scan_Lane' },
+      lanes: [{ n: 1, at: 42, eye: 'L1_Eye', divert: 'Divert1_Sol' }, { n: 2, at: 72, eye: 'L2_Eye', divert: 'Divert2_Sol' }] }
+  },
+  tools: ['XIC', 'XIO', 'OTE', 'ONS', 'EQU', 'NEQ', 'GRT', 'LES', 'MOV', 'FFL', 'FFU', 'RES', 'TON', 'BRANCH'], par: 21,
+  start: [
+    { m: ['XIC Run_Sel'], o: 'OTE Sorter_Motor' },
+    { m: ['XIC Scan_Eye'], o: 'FFL Scan_Lane Trk1_FIFO' },
+    { m: ['XIC L1_Eye'], o: 'FFU Trk1_FIFO L1_Box' },
+    { m: ['XIC L1_Eye', 'EQU L1_Box 1'], o: 'OTE Divert1_Sol' },
+    { m: ['XIC L1_Eye', 'NEQ L1_Box 1'], o: 'FFL L1_Box Trk2_FIFO' },
+    { m: ['XIC L2_Eye'], o: 'FFU Trk2_FIFO L2_Box' },
+    { m: ['XIC L2_Eye', 'EQU L2_Box 2'], o: 'OTE Divert2_Sol' }
+  ],
+  hint: 'Add two rungs at the top: XIC L1_Eye, TON L1_DB 0.1s and XIC L2_Eye, TON L2_DB 0.1s. Then change every other XIC L1_Eye to XIC L1_DB.DN and every XIC L2_Eye to XIC L2_DB.DN.',
+  done: "Shiny totes, matte totes, a tote with a mylar balloon taped to it (don't ask). All in the right lanes. The vendor's keeping the shiny wrap. We don't care anymore.",
+  tests: [
+    ['set', 'Run_Sel', 1], ['wait', 300],
+    ['feed', [1, 2, 3, 2, 1, 2]], ['sortrun', 50000, 'Plain boxes first: every one in the right place.'],
+    ['feed', [2, { lane: 1, shiny: true }, 2, 3, { lane: 2, shiny: true }, 1, 3, { lane: 3, shiny: true }, 2, 1]], ['sortrun', 60000, 'Mixed batch with shiny totes: every box, and every box after a shiny one, in the right place.']
+  ]
+},
+{
+  id: 'full-sort', week: 9, kind: 'build',
+  title: 'Lane Full',
+  from: 'Dale, Maintenance Supervisor',
+  story: "The full returns sorter. Three divert lanes and the end. Each lane has a FULL eye at the bottom of its chute: if the chute is backed up, don't divert into it, send the box to the end so it can go around again. Count every box that reaches the end on the REJECTS display so the lead knows how bad it is. No shiny totes on this one. You're welcome.",
+  goal: ['Lanes 1, 2 and 3 divert their own boxes.', 'If a lane is FULL, its boxes ride to the end instead.', 'Everything else to the end.', 'REJECTS counts every box that reaches the end eye.'],
+  learn: [
+    { sym: '★', name: 'Week 9 boss', text: 'Three lanes of the same pattern, plus the full checks and a counter. A full lane changes two rungs at that lane: the divert AND what gets passed on.' }
+  ],
+  io: {
+    in: [
+      { tag: 'Run_Sel', label: 'RUN', kind: 'sel', on: 'Run', off: 'Off' },
+      { tag: 'L1_Full', label: 'LANE 1 FULL', kind: 'sel', on: 'Full', off: 'OK' },
+      { tag: 'L2_Full', label: 'LANE 2 FULL', kind: 'sel', on: 'Full', off: 'OK' },
+      { tag: 'L3_Full', label: 'LANE 3 FULL', kind: 'sel', on: 'Full', off: 'OK' },
+      { tag: 'Scan_Eye', label: 'SCANNER EYE', kind: 'eye' },
+      { tag: 'Scan_Lane', label: 'SCANNER LANE', kind: 'scan' },
+      { tag: 'L1_Eye', label: 'LANE 1 EYE', kind: 'eye' },
+      { tag: 'L2_Eye', label: 'LANE 2 EYE', kind: 'eye' },
+      { tag: 'L3_Eye', label: 'LANE 3 EYE', kind: 'eye' },
+      { tag: 'End_Eye', label: 'END EYE', kind: 'eye' }
+    ],
+    out: [
+      { tag: 'Sorter_Motor', label: 'SORTER', kind: 'motor' },
+      { tag: 'Divert1_Sol', label: 'DIVERT 1', kind: 'sol' },
+      { tag: 'Divert2_Sol', label: 'DIVERT 2', kind: 'sol' },
+      { tag: 'Divert3_Sol', label: 'DIVERT 3', kind: 'sol' }
+    ],
+    bits: ['End_ONS'],
+    ints: [{ tag: 'L1_Box', label: 'AT LANE 1', start: 0 }, { tag: 'L2_Box', label: 'AT LANE 2', start: 0 }, { tag: 'L3_Box', label: 'AT LANE 3', start: 0 }, { tag: 'Rejects', label: 'REJECTS', start: 0 }],
+    fifos: [{ tag: 'Trk1_FIFO', len: 8 }, { tag: 'Trk2_FIFO', len: 8 }, { tag: 'Trk3_FIFO', len: 8 }],
+    sorter: { motor: 'Sorter_Motor', speed: 25, len: 6, gap: 10,
+      scanner: { at: 6, eye: 'Scan_Eye', lane: 'Scan_Lane' },
+      lanes: [{ n: 1, at: 30, eye: 'L1_Eye', divert: 'Divert1_Sol', full: 'L1_Full' }, { n: 2, at: 52, eye: 'L2_Eye', divert: 'Divert2_Sol', full: 'L2_Full' }, { n: 3, at: 74, eye: 'L3_Eye', divert: 'Divert3_Sol', full: 'L3_Full' }],
+      end: { at: 94, eye: 'End_Eye' } }
+  },
+  tools: ['XIC', 'XIO', 'OTE', 'ONS', 'EQU', 'NEQ', 'GRT', 'LES', 'MOV', 'ADD', 'FFL', 'FFU', 'RES', 'TON', 'BRANCH'], par: 33,
+  hint: 'Per lane n: XIC Ln_Eye, FFU into Ln_Box. Then XIC Ln_Eye, EQU Ln_Box n, XIO Ln_Full, OTE Divertn_Sol. Then (lanes 1-2) XIC Ln_Eye, then NEQ Ln_Box n with a branch XIC Ln_Full under it, FFL Ln_Box into the next FIFO. Last rung: XIC End_Eye, ONS End_ONS, ADD Rejects + 1 into Rejects.',
+  done: "Ran the whole returns backlog through it overnight. Three lanes, full chutes, the works. Lead says REJECTS was 41 out of 2,200 and every one of them was a chute that was actually full. That's the sorter. You built the sorter.",
+  tests: [
+    ['set', 'Run_Sel', 1], ['wait', 300],
+    ['feed', [1, 2, 3, 4, 2, 1, 3, 3, 1, 2]], ['sortrun', 60000, 'All lanes open: every box in its lane, the lane 4 box to the end.'],
+    ['expectN', { Rejects: 1 }, 'One box reached the end: REJECTS = 1.'],
+    ['set', 'L2_Full', 1],
+    ['feed', [2, 1, { lane: 2, expect: 'end' }, 3, 2, 1].map(x => x === 2 ? { lane: 2, expect: 'end' } : x)], ['sortrun', 60000, 'Lane 2 is FULL: lane 2 boxes ride to the end. Lanes 1 and 3 still sort normally.'],
+    ['expectN', { Rejects: 4 }, 'Three more lane 2 boxes went to the end: REJECTS = 4.'],
+    ['set', 'L2_Full', 0], ['set', 'L3_Full', 1],
+    ['feed', [3, 2, 2, 3, 1].map(x => x === 3 ? { lane: 3, expect: 'end' } : x)], ['sortrun', 60000, 'Lane 2 cleared, lane 3 FULL now: lane 2 sorts again, lane 3 boxes to the end.'],
+    ['expectN', { Rejects: 6 }, 'REJECTS = 6.']
   ]
 }
 ];

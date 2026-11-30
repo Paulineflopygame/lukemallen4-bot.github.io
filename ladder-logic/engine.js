@@ -8,11 +8,16 @@
   const CMP = { GRT: (a, b) => a > b, LES: (a, b) => a < b, GEQ: (a, b) => a >= b, LEQ: (a, b) => a <= b, EQU: (a, b) => a === b, NEQ: (a, b) => a !== b };
   const CMP_SYM = { GRT: '>', LES: '<', GEQ: '≥', LEQ: '≤', EQU: '=', NEQ: '≠' };
   const MATH = { MOV: 1, ADD: 1, SUB: 1 };
+  const FIFO = { FFL: 1, FFU: 1 };
+  const DATA_OUT = { MOV: 1, ADD: 1, SUB: 1, FFL: 1, FFU: 1 };
   const COND_OPS = ['XIC', 'XIO', 'ONS', 'GRT', 'LES', 'GEQ', 'LEQ', 'EQU', 'NEQ'];
-  const OUT_OPS = ['OTE', 'OTL', 'OTU', 'TON', 'CTU', 'RES', 'MOV', 'ADD', 'SUB'];
+  const OUT_OPS = ['OTE', 'OTL', 'OTU', 'TON', 'CTU', 'RES', 'MOV', 'ADD', 'SUB', 'FFL', 'FFU'];
   // Which operand fields each data instruction has. 'n' = tag or number, 'd' = integer destination tag.
   const FIELDS = { MOV: [['a', 'n', 'Source'], ['dest', 'd', 'Destination']], ADD: [['a', 'n', 'Source A'], ['b', 'n', 'Source B'], ['dest', 'd', 'Destination']], SUB: [['a', 'n', 'Source A'], ['b', 'n', 'Source B'], ['dest', 'd', 'Destination']] };
   Object.keys(CMP).forEach(k => { FIELDS[k] = [['a', 'n', 'Source A'], ['b', 'n', 'Source B']]; });
+  // 'f' = a FIFO tag
+  FIELDS.FFL = [['a', 'n', 'Source (what to load)'], ['fifo', 'f', 'FIFO']];
+  FIELDS.FFU = [['fifo', 'f', 'FIFO'], ['dest', 'd', 'Destination (where it unloads to)']];
 
   function blankRung() { return { m: Array(COLS).fill(null), b: [], o: null }; }
 
@@ -25,6 +30,8 @@
     if (p[0] === 'WIRE') return { op: 'WIRE' };
     if (CMP[p[0]]) return { op: p[0], a: operand(p[1]), b: operand(p[2]) };
     if (p[0] === 'MOV') return { op: 'MOV', a: operand(p[1]), dest: p[2] };
+    if (p[0] === 'FFL') return { op: 'FFL', a: operand(p[1]), fifo: p[2] };
+    if (p[0] === 'FFU') return { op: 'FFU', fifo: p[1], dest: p[2] };
     if (p[0] === 'ADD' || p[0] === 'SUB') return { op: p[0], a: operand(p[1]), b: operand(p[2]), dest: p[3] };
     const ins = { op: p[0], tag: p[1] };
     if (p[0] === 'TON' || p[0] === 'CTU') ins.pre = Number(p[2]) || 1;
@@ -64,13 +71,71 @@
   const INT_MAX = 32767, INT_MIN = -32768;   // 16-bit INT, like a real HMI register
   const wrap = v => { v = Math.trunc(v); if (v > INT_MAX) return INT_MAX; if (v < INT_MIN) return INT_MIN; return v; };
 
+  /* Moving-box sorter. Positions are 0..100 along the belt; a box covers [pos - len, pos].
+     cfg: { motor, speed, len, gap, scanner: { at, eye, lane }, lanes: [{ n, at, eye, divert, full }], end: { at, eye } } */
+  class Sorter {
+    constructor(cfg) {
+      this.c = Object.assign({ speed: 25, len: 6, gap: 10 }, cfg);
+      this.boxes = []; this.queue = []; this.done = []; this.next = 1; this.t = 0;
+      this.tags = new Set([this.c.scanner && this.c.scanner.eye, this.c.scanner && this.c.scanner.lane, this.c.end && this.c.end.eye].concat(this.c.lanes.map(l => l.eye)).filter(Boolean));
+    }
+    drives(tag) { return this.tags.has(tag); }
+    // expected destination for a box with this lane number
+    expectFor(lane) { return this.c.lanes.some(l => l.n === lane) ? lane : 'end'; }
+    feed(e) {
+      const b = typeof e === 'number' ? { lane: e } : Object.assign({}, e);
+      b.id = this.next++; if (b.expect === undefined) b.expect = this.expectFor(b.lane);
+      b.cov = {}; this.queue.push(b); return b;
+    }
+    covers(b, at) { return b.pos - this.c.len <= at && b.pos >= at; }
+    step(plc, dt) {
+      this.t += dt;
+      const run = !!plc.bits[this.c.motor];
+      if (run) {
+        const d = this.c.speed * dt / 1000;
+        this.boxes.forEach(b => { b.pos += d; });
+        const last = this.boxes[this.boxes.length - 1];
+        if (this.queue.length && (!last || last.pos - this.c.len >= this.c.gap)) { const b = this.queue.shift(); b.pos = 0; this.boxes.push(b); }
+      }
+      // a divert that is ON while a box sits on its eye pushes that box down the lane
+      for (const l of this.c.lanes) {
+        if (!plc.bits[l.divert]) continue;
+        for (const b of this.boxes) if (!b.dest && this.covers(b, l.at)) b.dest = l.n;
+      }
+      for (const b of this.boxes) if (!b.dest && b.pos - this.c.len >= (this.c.endAt || 100)) b.dest = 'end';
+      const gone = this.boxes.filter(b => b.dest); if (gone.length) { this.done.push(...gone); this.boxes = this.boxes.filter(b => !b.dest); }
+    }
+    eyeAt(at, tag) {
+      for (const b of this.boxes) {
+        if (!this.covers(b, at)) { delete b.cov[tag]; continue; }
+        if (b.cov[tag] == null) b.cov[tag] = this.t;
+        const since = this.t - b.cov[tag];
+        // shiny boxes glint for the first 120 ms on lane eyes: the eye chatters
+        if (b.shiny && tag !== (this.c.scanner && this.c.scanner.eye) && since < 120 && Math.floor(since / 20) % 2 === 1) return false;
+        return true;
+      }
+      return false;
+    }
+    read(plc, tag) {
+      const sc = this.c.scanner;
+      if (sc && tag === sc.lane) { const b = this.boxes.find(x => this.covers(x, sc.at)); plc.ints[tag] = b ? b.lane : 0; return; }
+      if (sc && tag === sc.eye) { plc.bits[tag] = this.eyeAt(sc.at, tag); return; }
+      if (this.c.end && tag === this.c.end.eye) { plc.bits[tag] = this.eyeAt(this.c.end.at, tag); return; }
+      const l = this.c.lanes.find(x => x.eye === tag); if (l) plc.bits[tag] = this.eyeAt(l.at, tag);
+    }
+    idle() { return !this.queue.length && !this.boxes.length; }
+  }
+
   class PLC {
     constructor(io) {
       this.io = io;
-      this.phys = {}; this.cut = {}; this.bits = {}; this.tm = {}; this.ct = {}; this.ints = {}; this.ana = {}; this.beat = {}; this.t = 0;
+      this.phys = {}; this.cut = {}; this.bits = {}; this.tm = {}; this.ct = {}; this.ints = {}; this.ana = {}; this.beat = {}; this.ff = {}; this.t = 0;
+      (io.fifos || []).forEach(f => { this.ff[f.tag] = { len: f.len || 8, q: [], en: false, eu: false }; });
+      this.sorter = io.sorter ? new Sorter(io.sorter) : null;
       (io.in || []).forEach(i => {
         if (i.kind === 'gauge') { this.ana[i.tag] = i.start || 0; this.ints[i.tag] = Math.round(this.ana[i.tag]); }
         else if (i.kind === 'num') { this.phys[i.tag] = i.start || 0; this.ints[i.tag] = i.start || 0; }
+        else if (i.kind === 'scan') { this.ints[i.tag] = 0; }
         else { this.phys[i.tag] = 0; this.bits[i.tag] = false; }
       });
       (io.out || []).forEach(o => { this.bits[o.tag] = false; });
@@ -83,6 +148,8 @@
       if (!tag) return false;
       const d = tag.indexOf('.');
       if (d > 0) {
+        const f = this.ff[tag.slice(0, d)];
+        if (f) { const m = tag.slice(d + 1).toUpperCase(); return m === 'EM' ? f.q.length === 0 : m === 'DN' ? f.q.length >= f.len : false; }
         const o = this.tm[tag.slice(0, d)] || this.ct[tag.slice(0, d)];
         return !!(o && o[tag.slice(d + 1).toLowerCase()]);
       }
@@ -95,6 +162,8 @@
       if (x in this.ints) return this.ints[x];
       const d = x.indexOf('.');
       if (d > 0) {
+        const f = this.ff[x.slice(0, d)];
+        if (f && x.slice(d + 1).toUpperCase() === 'POS') return f.q.length;
         const o = this.ct[x.slice(0, d)] || this.tm[x.slice(0, d)];
         const m = x.slice(d + 1).toLowerCase();
         if (o && (m === 'acc' || m === 'pre')) return o[m];
@@ -102,7 +171,10 @@
       return 0;
     }
     readInputs(dt) {
+      const so = this.sorter;
+      if (so) so.step(this, dt);
       (this.io.in || []).forEach(i => {
+        if (so && so.drives(i.tag)) { so.read(this, i.tag); return; }
         if (i.kind === 'gauge') {
           // simple process model: base rate plus whatever outputs are on, units per second
           let r = i.rate || 0;
@@ -160,6 +232,13 @@
     }
     exec(o, rin, dt) {
       if (!o) return;
+      if (FIFO[o.op]) {
+        // FFL / FFU act once on each false-to-true transition of the rung, like the real ones
+        const f = this.ff[o.fifo]; if (!f) return;
+        if (o.op === 'FFL') { if (rin && !f.en && f.q.length < f.len) f.q.push(this.val(o.a)); f.en = rin; }
+        else { if (rin && !f.eu) { const v = f.q.length ? f.q.shift() : 0; if (o.dest in this.ints) this.ints[o.dest] = v; } f.eu = rin; }
+        return;
+      }
       if (MATH[o.op]) {
         if (!rin || !o.dest || !(o.dest in this.ints)) return;
         const a = this.val(o.a), b = this.val(o.b);
@@ -189,6 +268,7 @@
           if (rin) {
             const t = this.tm[o.tag]; if (t) { t.acc = 0; t.dn = t.tt = false; }
             const k = this.ct[o.tag]; if (k) { k.acc = 0; k.dn = false; }
+            const f = this.ff[o.tag]; if (f) f.q = [];
           }
           break;
       }
@@ -232,6 +312,22 @@
       else if (k === 'cut') plc.cut[a] = 1;
       else if (k === 'setN') plc.phys[a] = b;
       else if (k === 'uncut') plc.cut[a] = 0;
+      else if (k === 'feed') { plc.sorter.done = []; a.forEach(x => plc.sorter.feed(x)); }
+      else if (k === 'sortrun') {
+        // a = max ms, b = msg: run until every fed box has landed, then check where each one went
+        const so = plc.sorter; let t = 0;
+        while (!so.idle() && t < a) { plc.scan(prog, dt); t += dt; }
+        run(300);
+        const where = d => d === 'end' ? 'the end of the sorter' : 'lane ' + d;
+        const want = d => d === 'end' ? 'the end' : 'lane ' + d;
+        if (!so.idle()) {
+          const stuck = so.boxes[0] || so.queue[0];
+          return fail(b, 'box #' + stuck.id + ' (for ' + want(stuck.expect) + ') never got there' + (plc.bits[so.c.motor] ? '' : '. The sorter belt is stopped'));
+        }
+        const bad = so.done.slice().sort((x, y) => x.id - y.id).find(x => x.dest !== x.expect);
+        if (bad) return fail(b, 'box #' + bad.id + ' (for ' + want(bad.expect) + ') went to ' + where(bad.dest));
+        log.push({ ok: true, msg: b });
+      }
       else if (k === 'chatter') { for (let t = 0; t < b; t += c) { plc.phys[a] = plc.phys[a] ? 0 : 1; run(c); } plc.phys[a] = d ? 1 : 0; }
       else if (k === 'power') { plc.powerUp(prog); }
       else if (k === 'tap') { for (let i = 0; i < (b || 1); i++) { plc.phys[a] = 1; run(150); plc.phys[a] = 0; run(150); } }
@@ -269,5 +365,5 @@
     return { pass: true, steps: log };
   }
 
-  root.LL = { COLS, MAX_BRANCH_ROWS, MAX_RUNGS, COND_OPS, OUT_OPS, CMP, CMP_SYM, MATH, FIELDS, blankRung, parseIns, fromSpec, clone, countIns, segments, PLC, runTests };
+  root.LL = { COLS, MAX_BRANCH_ROWS, MAX_RUNGS, COND_OPS, OUT_OPS, CMP, CMP_SYM, MATH, FIFO, DATA_OUT, FIELDS, Sorter, blankRung, parseIns, fromSpec, clone, countIns, segments, PLC, runTests };
 })(typeof window !== 'undefined' ? window : globalThis);

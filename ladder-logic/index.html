@@ -161,6 +161,30 @@ button{font:inherit;color:inherit}
 .beat i{display:block;width:22px;height:22px;border-radius:50%;background:#3a1a1a;margin:0 auto 2px}
 .beat.on i{background:#ff4d4d;box-shadow:0 0 12px #ff4d4d}
 .beat.dead{border-color:var(--red)}
+.sorter{margin:10px 0 4px;padding:8px 6px 6px;border-radius:10px;background:#0002}
+.belt{position:relative;height:38px;border-radius:6px;background:repeating-linear-gradient(90deg,#3a4048 0 10px,#2f343b 10px 20px);border:2px solid #1d2125;overflow:visible}
+.belt.run{animation:belt .4s linear infinite}
+@keyframes belt{to{background-position:20px 0}}
+.bx2{position:absolute;top:5px;height:24px;border-radius:3px;background:#c4914f;border:2px solid #8a6230;color:#1c2127;font:700 12px/20px 'Share Tech Mono',monospace;text-align:center;z-index:2}
+.bx2.shiny{background:linear-gradient(135deg,#dfe9f3,#9fb4c8 40%,#f5f9fc 55%,#8aa1b8);border-color:#5d7489}
+.mk{position:absolute;top:-8px;bottom:-8px;width:2px;background:#ff3b3066;z-index:3}
+.mk.lit{background:#ff3b30;box-shadow:0 0 6px #ff3b30}
+.mk.sc{background:#2d6fd666}.mk.sc.lit{background:#5aa0ff;box-shadow:0 0 6px #5aa0ff}
+.mk b{position:absolute;top:-14px;left:50%;transform:translateX(-50%);font:700 9px 'Chakra Petch',sans-serif;color:light-dark(#2f363d,#c6ced6);white-space:nowrap}
+.chutes{position:relative;height:46px;margin-top:2px}
+.chute{position:absolute;top:0;width:46px;transform:translateX(-50%);text-align:center;font:700 10px/1.2 'Chakra Petch',sans-serif;color:light-dark(#2f363d,#c6ced6)}
+.chute i{display:block;height:8px;margin:0 8px 2px;border-radius:0 0 4px 4px;background:#6b737c}
+.chute.on i{background:var(--run);box-shadow:0 0 8px var(--run)}
+.chute .bad{color:var(--red)}
+.feed{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;margin-top:4px}
+.feed .lbl{font:700 11px 'Chakra Petch',sans-serif;color:light-dark(#2f363d,#c6ced6)}
+.feed .lcd{min-width:34px;height:36px;font-size:20px;line-height:30px;text-align:center}
+.fbtn{font:700 12px 'Chakra Petch',sans-serif;text-transform:uppercase;min-height:36px;min-width:36px;padding:0 9px;border-radius:8px;border:0;background:#2b3138;color:#fff;cursor:pointer}
+.fbtn.on{background:var(--amber);color:#1c2127}
+.fbtn:disabled{opacity:.45}
+.fifo{display:flex;gap:2px;padding:4px;border-radius:6px;background:#0f1a12;border:3px solid #5b636c}
+.fifo span{width:18px;height:24px;border-radius:2px;background:#1c2a20;color:#5dff8a;font:16px/24px 'Share Tech Mono',monospace;text-align:center}
+.dev.wide{width:auto}
 .tank{width:46px;height:56px;border:4px solid #9aa1a8;border-radius:6px 6px 10px 10px;background:#20252b;position:relative;overflow:hidden}
 .tank i{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(#e7c35a,#c99a1e);transition:height .1s linear}
 .tank span{position:absolute;inset:0;display:grid;place-items:center;font:700 13px 'Share Tech Mono',monospace;color:#fff;text-shadow:0 1px 2px #000}
@@ -308,7 +332,9 @@ const OPINFO = {
   EQU: ['Equal', 'True when A = B.'], NEQ: ['Not Equal', 'True when A ≠ B.'],
   MOV: ['Move', 'Copies Source into Destination every scan the rung is true.'],
   ADD: ['Add', 'Destination = A + B, every scan the rung is true.'],
-  SUB: ['Subtract', 'Destination = A − B, every scan the rung is true.']
+  SUB: ['Subtract', 'Destination = A − B, every scan the rung is true.'],
+  FFL: ['FIFO Load', 'Each time the rung goes false to true, adds Source to the back of the FIFO.'],
+  FFU: ['FIFO Unload', 'Each time the rung goes false to true, takes the oldest value off the front of the FIFO into Destination (0 if empty).']
 };
 
 /* ---------- save ---------- */
@@ -360,6 +386,7 @@ $('list').addEventListener('click', e => {
 
 /* ---------- editor state ---------- */
 let idx = 0, L = null, prog = [], hist = [], mode = 'prog', plc = null, loop = null, tick = 0, blackout = 0;
+let feedLane = 1, feedMax = 2, autoFeed = false, shinyFeed = false;
 function powerBlip() {
   if (!plc) return;
   plc.powerUp(prog);
@@ -402,6 +429,7 @@ $('restart').onclick = () => {
 /* ---------- ticket ---------- */
 function ioDesc(x, dir) {
   if (x.kind === 'gauge') return `${esc(x.label)} level, ${x.min ?? 0} to ${x.max ?? 100}${esc(x.unit || '')} (a number)`;
+  if (x.kind === 'scan') return `${esc(x.label)}, the lane number of the box under the scanner (0 when no box)`;
   if (x.kind === 'beat') return `${esc(x.label)} heartbeat, flips ON/OFF every ${(x.period || 1000) / 1000} s while the link is up`;
   if (x.kind === 'num') return `${esc(x.label)}, a number ${x.min ?? 0} to ${x.max ?? 99}`;
   if (x.kind === 'eye' && x.toggle) return `${esc(x.label)} photo eye (ON when a box is on it; tap to park a box)`;
@@ -416,6 +444,7 @@ function showTicket(first) {
   (io.bits || []).forEach(x => rows += `<tr><td>${esc(x)}</td><td>Internal bit</td></tr>`);
   (io.timers || []).forEach(x => rows += `<tr><td>${esc(x)}</td><td>Timer (.DN .TT .EN)</td></tr>`);
   (io.counters || []).forEach(x => rows += `<tr><td>${esc(x)}</td><td>Counter (.DN, .ACC count)</td></tr>`);
+  (io.fifos || []).forEach(x => rows += `<tr><td>${esc(x.tag)}</td><td>FIFO, holds ${x.len || 8} (.EM empty, .DN full, .POS count)</td></tr>`);
   (io.ints || []).forEach(x => rows += `<tr><td>${esc(x.tag)}</td><td>Integer · shows on ${esc(x.label)}${x.start ? ', starts at ' + x.start : ''}</td></tr>`);
   $('tkCard').innerHTML = `
     <p class="k1">${woNum(idx)} · ${l.kind === 'debug' ? 'TROUBLESHOOT' : 'NEW PROGRAM'}</p>
@@ -454,7 +483,9 @@ const SVG = {
 function renderPanel() {
   const io = L.io;
   let a = '<div class="prow">';
+  const so = io.sorter, simTags = new Set(so ? [so.scanner && so.scanner.eye, so.scanner && so.scanner.lane, so.end && so.end.eye].concat(so.lanes.map(l => l.eye)) : []);
   (io.in || []).forEach(x => {
+    if (simTags.has(x.tag) || x.kind === 'scan') return;
     let ctl = '';
     if (x.kind === 'pb' || x.kind === 'pbnc') ctl = `<button class="pb" data-in="${esc(x.tag)}" style="--c:${COLORS[x.color] || '#222'}" aria-label="${esc(x.label)} button, hold to press"></button>`;
     else if (x.kind === 'sel' || x.kind === 'ls') ctl = `<button class="sel" data-in="${esc(x.tag)}" data-tog="1" aria-label="${esc(x.label)} switch" aria-pressed="false"></button><div class="selt"><span class="o0">${esc(x.off || 'Off')}</span><span class="o1">${esc(x.on || 'On')}</span></div>`;
@@ -471,7 +502,25 @@ function renderPanel() {
       ${x.flicker ? `<button class="cut" data-glint="${esc(x.tag)}">✨ glint</button>` : ''}
       ${x.note ? `<span class="tagn">${esc(x.note)}</span>` : ''}</div>`;
   });
-  a += '</div><div class="prow">';
+  a += '</div>';
+  if (so) {
+    const pct = v => v + '%';
+    const maxLane = Math.max(...so.lanes.map(l => l.n));
+    a += `<div class="sorter"><div class="belt" id="belt">
+      ${so.scanner ? `<span class="mk sc" data-mk="${esc(so.scanner.eye)}" style="left:${pct(so.scanner.at)}"><b>SCAN</b></span>` : ''}
+      ${so.lanes.map(l => `<span class="mk" data-mk="${esc(l.eye)}" style="left:${pct(l.at)}"><b>EYE ${l.n}</b></span>`).join('')}
+      ${so.end && so.end.eye ? `<span class="mk" data-mk="${esc(so.end.eye)}" style="left:${pct(so.end.at)}"><b>END EYE</b></span>` : ''}
+      <div id="boxes"></div></div>
+      <div class="chutes">${so.lanes.map(l => `<div class="chute" data-chute="${l.n}" data-div="${esc(l.divert)}" style="left:${pct(l.at)}"><i></i>LANE ${l.n}<br><span data-tally="${l.n}">0</span></div>`).join('')}
+        <div class="chute" style="left:96%"><i></i>END<br><span data-tally="end">0</span></div></div>
+      <div class="feed"><span class="lbl">NEXT BOX → LANE</span><button class="fbtn" data-fl="-1" aria-label="Lane down">−</button><div class="lcd" id="feedLane">1</div><button class="fbtn" data-fl="1" aria-label="Lane up">+</button>
+        <button class="fbtn" id="send">Send</button><button class="fbtn" id="auto" aria-pressed="false">Auto</button>${so.shiny ? '<button class="fbtn" id="shiny" aria-pressed="false">✨ Shiny</button>' : ''}</div></div>`;
+    feedMax = maxLane + 1; feedLane = 1; shinyFeed = false;
+  }
+  a += '<div class="prow">';
+  (io.fifos || []).forEach(f => {
+    a += `<div class="dev out wide"><div class="fifo" data-fifo="${esc(f.tag)}">${'<span></span>'.repeat(f.len || 8)}</div><span class="plate">FIFO · front ←</span><span class="tagn">${brk(f.tag)}</span></div>`;
+  });
   (io.out || []).forEach(x => {
     const vis = x.kind === 'lamp' ? `<div class="lamp" style="--c:${COLORS[x.color] || '#f2a900'};--off:${OFF[x.color] || '#333'}"></div>` : `<div class="ico">${SVG[x.kind] || ''}</div>`;
     a += `<div class="dev out ${x.kind}" data-out="${esc(x.tag)}">${vis}<span class="plate">${esc(x.label)}</span><span class="tagn">${brk(x.tag)}</span></div>`;
@@ -501,6 +550,24 @@ function updatePanel() {
   const num = t => plc ? plc.val(t) : startVal(t);
   p.querySelectorAll('[data-num]').forEach(n => { const g = (L.io.in || []).find(x => x.tag === n.dataset.num); n.textContent = num(n.dataset.num) + (g && g.unit ? g.unit : ''); });
   p.querySelectorAll('[data-lvl]').forEach(l => { const g = L.io.in.find(x => x.tag === l.dataset.lvl); const lo = g.min ?? 0, hi = g.max ?? 100; l.style.height = Math.max(0, Math.min(100, (num(l.dataset.lvl) - lo) / (hi - lo) * 100)) + '%'; });
+  p.querySelectorAll('[data-fifo]').forEach(f => { const q = plc && plc.ff[f.dataset.fifo] ? plc.ff[f.dataset.fifo].q : []; f.querySelectorAll('span').forEach((sp, i) => { sp.textContent = i < q.length ? q[i] : ''; }); });
+  if (L.io.sorter && $('belt')) {
+    const so = plc && plc.sorter, c = L.io.sorter;
+    $('belt').classList.toggle('run', !!(plc && plc.bits[c.motor]));
+    $('boxes').innerHTML = so ? so.boxes.map(b => `<div class="bx2 ${b.shiny ? 'shiny' : ''}" style="left:${Math.max(0, b.pos - so.c.len)}%;width:${Math.min(b.pos, so.c.len)}%">${b.lane}</div>`).join('') : '';
+    p.querySelectorAll('[data-mk]').forEach(m => m.classList.toggle('lit', !!(plc && plc.bits[m.dataset.mk])));
+    p.querySelectorAll('[data-chute]').forEach(ch => ch.classList.toggle('on', !!(plc && plc.bits[ch.dataset.div])));
+    p.querySelectorAll('[data-tally]').forEach(t => {
+      const k = t.dataset.tally === 'end' ? 'end' : +t.dataset.tally, d = so ? so.done.filter(b => b.dest === k) : [];
+      const bad = k === 'end' ? 0 : d.filter(b => b.lane !== k).length;
+      t.innerHTML = (d.length - bad) + (bad ? ` <span class="bad">${bad}✗</span>` : '');
+    });
+    $('feedLane').textContent = feedLane;
+    ['send', 'auto', 'shiny'].forEach(id => { const b = $(id); if (b) b.disabled = !plc; });
+    p.querySelectorAll('[data-fl]').forEach(b => { b.disabled = !plc; });
+    $('auto').classList.toggle('on', autoFeed); $('auto').setAttribute('aria-pressed', autoFeed);
+    if ($('shiny')) { $('shiny').classList.toggle('on', shinyFeed); $('shiny').setAttribute('aria-pressed', shinyFeed); }
+  }
   p.querySelectorAll('[data-esn]').forEach(n => { n.textContent = plc && plc.phys[n.dataset.esn] ? 'PULL TO RESET' : ''; });
   p.querySelectorAll('[data-nstep],[data-power]').forEach(b => { b.disabled = !plc; });
   p.querySelectorAll('[data-cut]').forEach(c => { c.disabled = !plc; const cut = plc && plc.cut[c.dataset.cut]; c.textContent = c.dataset.unplug ? (cut ? '🔌 plug in' : '🔌 unplug') : (cut ? '🔧 fix wire' : '✂ cut wire'); });
@@ -522,6 +589,11 @@ $('panel').addEventListener('click', e => {
   const ns = e.target.closest('[data-nstep]');
   if (ns && plc) { const g = L.io.in.find(x => x.tag === ns.dataset.nstep); plc.phys[g.tag] = Math.max(g.min ?? 0, Math.min(g.max ?? 99, (plc.phys[g.tag] || 0) + (+ns.dataset.d))); updatePanel(); return; }
   if (e.target.closest('[data-power]') && plc) { powerBlip(); return; }
+  const fl = e.target.closest('[data-fl]');
+  if (fl && plc) { feedLane = Math.max(1, Math.min(feedMax, feedLane + (+fl.dataset.d || +fl.dataset.fl))); updatePanel(); return; }
+  if (e.target.closest('#send') && plc) { plc.sorter.feed({ lane: feedLane, shiny: shinyFeed }); updatePanel(); return; }
+  if (e.target.closest('#auto') && plc) { autoFeed = !autoFeed; updatePanel(); return; }
+  if (e.target.closest('#shiny') && plc) { shinyFeed = !shinyFeed; updatePanel(); return; }
   const gl = e.target.closest('[data-glint]');
   if (gl && plc) {
     const tag = gl.dataset.glint, P = plc; let n = 0;
@@ -545,10 +617,11 @@ function setMode(m) {
     loop = setInterval(() => {
       if (Date.now() < blackout) return;
       $('panel').classList.remove('dark');
+      if (autoFeed && plc.sorter && !plc.sorter.queue.length && Math.random() < 0.08) plc.sorter.feed({ lane: 1 + Math.floor(Math.random() * feedMax), shiny: shinyFeed && Math.random() < 0.5 });
       st = plc.scan(prog, 50); if (++tick % 2 === 0) { renderLadder(st); updatePanel(); }
     }, 50);
     renderLadder(st);
-  } else { plc = null; blackout = 0; $('panel').classList.remove('dark'); if (L) renderLadder(); }
+  } else { plc = null; blackout = 0; autoFeed = false; $('panel').classList.remove('dark'); if (L) renderLadder(); }
   $('mProg').classList.toggle('on', m === 'prog'); $('mRun').classList.toggle('on', m === 'run');
   $('mProg').setAttribute('aria-pressed', m === 'prog'); $('mRun').setAttribute('aria-pressed', m === 'run');
   $('led').className = 'led ' + (m === 'run' ? 'r' : 'p'); $('ledT').textContent = m === 'run' ? 'RUNNING' : 'PROGRAM';
@@ -576,6 +649,10 @@ function symHTML(ins, on, live) {
     const v = x => typeof x === 'number' ? x : (live ? live.val(x) : '');
     return `<span class="bx cmp"><b>${o}</b><em>${esc(ins.a)}</em><span>${live && typeof ins.a !== 'number' ? v(ins.a) + ' ' : ''}${LL.CMP_SYM[o]} ${esc(ins.b)}</span></span>`;
   }
+  if (LL.FIFO[o]) {
+    return o === 'FFL' ? `<span class="bx math"><b>FFL</b><em>${esc(ins.a)}</em><em>→${esc(ins.fifo)}</em></span>`
+      : `<span class="bx math"><b>FFU</b><em>${esc(ins.fifo)}</em><em>→${esc(ins.dest)}</em></span>`;
+  }
   if (LL.MATH[o]) {
     const src = o === 'MOV' ? `<em>${esc(ins.a)}</em>` : `<em>${esc(ins.a)}</em><em>${o === 'ADD' ? '+' : '−'} ${esc(ins.b)}</em>`;
     return `<span class="bx math ${o === 'MOV' ? '' : 'm4'}"><b>${o}</b>${src}<em>→${esc(ins.dest)}</em></span>`;
@@ -590,7 +667,7 @@ function insOn(ins) {
   if (!plc || !ins) return false;
   if (ins.op === 'XIC' || ins.op === 'XIO' || LL.CMP[ins.op]) return plc.cond(ins);
   if (ins.op === 'ONS') return !!plc.bits[ins.tag];
-  if (LL.MATH[ins.op]) return false;
+  if (LL.DATA_OUT[ins.op]) return false;
   if (ins.op === 'TON') { const t = plc.tm[ins.tag]; return !!(t && t.en); }
   if (ins.op === 'CTU') { const k = plc.ct[ins.tag]; return !!(k && k.cu); }
   if (ins.op === 'RES') return false;
@@ -626,8 +703,8 @@ function renderLadder(states) {
           }
         } else click = false;
         const body = ins ? symHTML(ins, false, live) : (click ? '<span class="add">+</span>' : '');
-        const lab = click ? `role="button" tabindex="${mode === 'prog' ? 0 : -1}" aria-label="Rung ${i}, ${row ? 'branch ' + row + ', ' : ''}${c === COLS ? 'output' : 'box ' + (c + 1)}: ${ins ? (ins.op + ' ' + (ins.tag || [ins.a, ins.b, ins.dest].filter(x => x != null).join(' '))) : 'empty'}"` : '';
-        h += `<div class="cell ${ln ? 'ln' : ''} ${pw ? 'pw' : ''} ${insOn(ins) || (row === 0 && c === COLS && ins && LL.MATH[ins.op] && st && st.out) ? 'lit' : ''}" ${click ? `data-r="${i}" data-row="${row}" data-c="${c}"` : ''} ${lab}>${extra}${body}</div>`;
+        const lab = click ? `role="button" tabindex="${mode === 'prog' ? 0 : -1}" aria-label="Rung ${i}, ${row ? 'branch ' + row + ', ' : ''}${c === COLS ? 'output' : 'box ' + (c + 1)}: ${ins ? (ins.op + ' ' + (ins.tag || [ins.a, ins.b, ins.fifo, ins.dest].filter(x => x != null).join(' '))) : 'empty'}"` : '';
+        h += `<div class="cell ${ln ? 'ln' : ''} ${pw ? 'pw' : ''} ${insOn(ins) || (row === 0 && c === COLS && ins && LL.DATA_OUT[ins.op] && st && st.out) ? 'lit' : ''}" ${click ? `data-r="${i}" data-row="${row}" data-c="${c}"` : ''} ${lab}>${extra}${body}</div>`;
       }
     }
     h += '</div></div>';
@@ -662,6 +739,8 @@ function tagGroups(op) {
     if (bits.length) g.push(['Internal bits', bits]);
     const tb = []; (io.timers || []).forEach(t => { tb.push([t + '.DN', 'done']); tb.push([t + '.TT', 'timing']); tb.push([t + '.EN', 'enabled']); });
     if (tb.length) g.push(['Timer bits', tb]);
+    const fb = []; (io.fifos || []).forEach(f => { fb.push([f.tag + '.EM', 'empty']); fb.push([f.tag + '.DN', 'full']); });
+    if (fb.length) g.push(['FIFO bits', fb]);
     const cb = (io.counters || []).map(t => [t + '.DN', 'reached preset']);
     if (cb.length) g.push(['Counter bits', cb]);
   } else if (op === 'OTE' || op === 'OTL' || op === 'OTU') {
@@ -670,17 +749,19 @@ function tagGroups(op) {
   } else if (op === 'TON') g.push(['Timers', (io.timers || []).map(t => [t, 'timer'])]);
   else if (op === 'CTU') g.push(['Counters', (io.counters || []).map(t => [t, 'counter'])]);
   else if (op === 'ONS') g.push(['Storage bit', (io.bits || []).map(x => [x, 'spare bit'])]);
-  else if (LL.FIELDS[op]) { const n = numSrc(), d = destTags(); if (n.length && (!LL.MATH[op] || d.length)) g.push(['Numbers', n]); }
-  else if (op === 'RES') g.push(['Timers & counters', (io.timers || []).map(t => [t, 'timer']).concat((io.counters || []).map(t => [t, 'counter']))]);
+  else if (LL.FIELDS[op]) { const ok = LL.FIELDS[op].every(([, t]) => (t === 'n' ? numSrc() : t === 'd' ? destTags() : fifoTags()).length); if (ok) g.push(['Numbers', numSrc()]); }
+  else if (op === 'RES') g.push(['Timers, counters & FIFOs', (io.timers || []).map(t => [t, 'timer']).concat((io.counters || []).map(t => [t, 'counter']), (io.fifos || []).map(f => [f.tag, 'FIFO (empties it)']))]);
   return g.filter(x => x[1].length);
 }
 function numSrc() {
   const io = L.io, n = [];
+  (io.in || []).filter(x => x.kind === 'gauge' || x.kind === 'num' || x.kind === 'scan').forEach(x => n.push([x.tag, x.kind === 'gauge' ? 'analog in' : 'number in']));
   (io.ints || []).forEach(x => n.push([x.tag, 'integer']));
-  (io.in || []).filter(x => x.kind === 'gauge' || x.kind === 'num').forEach(x => n.push([x.tag, x.kind === 'num' ? 'number in' : 'analog in']));
+  (io.fifos || []).forEach(f => n.push([f.tag + '.POS', 'how many in it']));
   (io.counters || []).forEach(t => { n.push([t + '.ACC', 'count']); n.push([t + '.PRE', 'preset']); });
   return n;
 }
+function fifoTags() { return (L.io.fifos || []).map(f => [f.tag, 'FIFO']); }
 function destTags() { return (L.io.ints || []).map(x => [x.tag, 'integer']); }
 const clampInt = v => Math.max(-32768, Math.min(32767, Math.round(isFinite(v) ? v : 0)));
 function opsFor(row, c) {
@@ -694,7 +775,7 @@ function openPick(r, row, c) {
   const cur = cellGet(r, row, c);
   const ops = opsFor(row, c);
   pk = { r, row, c, ops, op: cur ? cur.op : ops[0], tag: cur ? cur.tag : null, pre: cur && cur.pre != null ? cur.pre : null, had: !!cur,
-    f: { a: cur ? cur.a : undefined, b: cur ? cur.b : undefined, dest: cur ? cur.dest : undefined } };
+    f: { a: cur ? cur.a : undefined, b: cur ? cur.b : undefined, dest: cur ? cur.dest : undefined, fifo: cur ? cur.fifo : undefined } };
   drawPick();
   $('pick').classList.add('on');
 }
@@ -707,15 +788,15 @@ function opSym(o) {
   return `<span style="font:700 12px 'Share Tech Mono',monospace;border:2px solid var(--rail);border-radius:4px;padding:2px 4px">${o}</span>`;
 }
 function fieldsHTML(p) {
-  const F = LL.FIELDS[p.op], f = p.f, n = numSrc(), d = destTags();
+  const F = LL.FIELDS[p.op], f = p.f, n = numSrc(), d = destTags(), ff = fifoTags();
   const isMath = !!LL.MATH[p.op];
-  const valid = (k, t) => t === 'd' ? d.some(x => x[0] === f[k]) : (typeof f[k] === 'number' || n.some(x => x[0] === f[k]));
+  const valid = (k, t) => t === 'd' ? d.some(x => x[0] === f[k]) : t === 'f' ? ff.some(x => x[0] === f[k]) : (typeof f[k] === 'number' || n.some(x => x[0] === f[k]));
   F.forEach(([k, t]) => {
-    if (!valid(k, t)) f[k] = t === 'd' ? (d.length === 1 ? d[0][0] : undefined)
+    if (!valid(k, t)) f[k] = t === 'd' ? (d.length === 1 ? d[0][0] : undefined) : t === 'f' ? (ff.length === 1 ? ff[0][0] : undefined)
       : (k === 'a' && p.op === 'MOV') ? 0 : (k === 'b' ? (isMath ? 1 : 0) : (n[0] && n[0][0]));
   });
   return F.map(([k, t, label]) => {
-    const list = t === 'd' ? d : n;
+    const list = t === 'd' ? d : t === 'f' ? ff : n;
     const isNum = typeof f[k] === 'number';
     return `<div class="tgrp">${esc(label)}</div><div class="tags">${list.map(x => `<button class="tagb ${!isNum && x[0] === f[k] ? 'on' : ''}" data-fk="${k}" data-fv="${esc(x[0])}">${esc(x[0])}<small>${esc(x[1])}</small></button>`).join('')}
       ${t === 'n' ? `<button class="tagb ${isNum ? 'on' : ''}" data-fk="${k}" data-fconst="1"># Number<small>type a value</small></button>` : ''}</div>
@@ -781,7 +862,7 @@ $('verify').onclick = () => {
   const list = '<ul class="chk">' + r.steps.map(s => `<li class="${s.ok ? 'ok' : 'no'}"><b>${s.ok ? '✓' : '✗'}</b><span>${esc(s.msg)}${s.got ? `<span class="got">What happened: ${esc(s.got)}.</span>` : ''}</span></li>`).join('') + '</ul>';
   if (!r.pass) {
     h = `<p class="k1">${woNum(idx)} · COMMISSIONING</p><div style="text-align:center"><span class="stamp f">NOT YET</span></div>
-      <p>Dale ran the checklist. It got through ${r.steps.length - 1} of ${L.tests.filter(t => t[0] === 'expect' || t[0] === 'flash').length} checks.</p>${list}
+      <p>Dale ran the checklist. It got through ${r.steps.length - 1} of ${L.tests.filter(t => ['expect', 'expectN', 'flash', 'between', 'sortrun'].includes(t[0])).length} checks.</p>${list}
       <p class="why">Tip: flip the key to <b>RUN</b> and do what that check does on the panel. Watch which contacts light up green.</p>
       <button class="btn" id="rBack">Back to the program</button>`;
     $('resCard').innerHTML = h; $('res').classList.add('on');
