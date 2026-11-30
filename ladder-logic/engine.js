@@ -67,7 +67,7 @@
   class PLC {
     constructor(io) {
       this.io = io;
-      this.phys = {}; this.cut = {}; this.bits = {}; this.tm = {}; this.ct = {}; this.ints = {}; this.ana = {}; this.t = 0;
+      this.phys = {}; this.cut = {}; this.bits = {}; this.tm = {}; this.ct = {}; this.ints = {}; this.ana = {}; this.beat = {}; this.t = 0;
       (io.in || []).forEach(i => {
         if (i.kind === 'gauge') { this.ana[i.tag] = i.start || 0; this.ints[i.tag] = Math.round(this.ana[i.tag]); }
         else if (i.kind === 'num') { this.phys[i.tag] = i.start || 0; this.ints[i.tag] = i.start || 0; }
@@ -113,6 +113,12 @@
           return;
         }
         if (i.kind === 'num') { this.ints[i.tag] = Math.trunc(this.phys[i.tag] || 0); return; }
+        if (i.kind === 'beat') {
+          // heartbeat from another system: flips every period ms. "Cut" = the link died and it sticks where it was.
+          if (!this.cut[i.tag]) { this.beat[i.tag] = (this.beat[i.tag] || 0) + dt; if (this.beat[i.tag] >= (i.period || 1000)) { this.beat[i.tag] = 0; this.phys[i.tag] = this.phys[i.tag] ? 0 : 1; } }
+          this.bits[i.tag] = !!this.phys[i.tag];
+          return;
+        }
         const p = !!this.phys[i.tag];
         // N.C. devices (stop buttons, E-stops) send ON until someone pushes them
         this.bits[i.tag] = this.cut[i.tag] ? false : ((i.kind === 'pbnc' || i.kind === 'estop') ? !p : p);
@@ -225,6 +231,8 @@
       else if (k === 'set') plc.phys[a] = b ? 1 : 0;
       else if (k === 'cut') plc.cut[a] = 1;
       else if (k === 'setN') plc.phys[a] = b;
+      else if (k === 'uncut') plc.cut[a] = 0;
+      else if (k === 'chatter') { for (let t = 0; t < b; t += c) { plc.phys[a] = plc.phys[a] ? 0 : 1; run(c); } plc.phys[a] = d ? 1 : 0; }
       else if (k === 'power') { plc.powerUp(prog); }
       else if (k === 'tap') { for (let i = 0; i < (b || 1); i++) { plc.phys[a] = 1; run(150); plc.phys[a] = 0; run(150); } }
       else if (k === 'expect') {

@@ -157,6 +157,10 @@ button{font:inherit;color:inherit}
 .panel.dark .out .fan{animation:none!important}
 .panel.dark .out .mb,.panel.dark .out .cyl{fill:#4a525b!important}
 .panel.dark{filter:brightness(.55);transition:filter .1s}
+.beat{width:54px;height:54px;border-radius:10px;border:3px solid #555;background:#2b3138;display:grid;place-items:center;color:#9aa1a8;font:700 10px 'Chakra Petch',sans-serif}
+.beat i{display:block;width:22px;height:22px;border-radius:50%;background:#3a1a1a;margin:0 auto 2px}
+.beat.on i{background:#ff4d4d;box-shadow:0 0 12px #ff4d4d}
+.beat.dead{border-color:var(--red)}
 .tank{width:46px;height:56px;border:4px solid #9aa1a8;border-radius:6px 6px 10px 10px;background:#20252b;position:relative;overflow:hidden}
 .tank i{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(#e7c35a,#c99a1e);transition:height .1s linear}
 .tank span{position:absolute;inset:0;display:grid;place-items:center;font:700 13px 'Share Tech Mono',monospace;color:#fff;text-shadow:0 1px 2px #000}
@@ -398,6 +402,7 @@ $('restart').onclick = () => {
 /* ---------- ticket ---------- */
 function ioDesc(x, dir) {
   if (x.kind === 'gauge') return `${esc(x.label)} level, ${x.min ?? 0} to ${x.max ?? 100}${esc(x.unit || '')} (a number)`;
+  if (x.kind === 'beat') return `${esc(x.label)} heartbeat, flips ON/OFF every ${(x.period || 1000) / 1000} s while the link is up`;
   if (x.kind === 'num') return `${esc(x.label)}, a number ${x.min ?? 0} to ${x.max ?? 99}`;
   if (x.kind === 'eye' && x.toggle) return `${esc(x.label)} photo eye (ON when a box is on it; tap to park a box)`;
   const k = { estop: 'mushroom E-stop, wired N.C. (ON when pulled out)', pb: 'push button', pbnc: 'push button, wired N.C.', sel: 'selector switch', ls: 'limit switch', eye: 'photo eye (ON when blocked)', lamp: 'pilot light', motor: 'motor starter', horn: 'horn', sol: 'solenoid valve' }[x.kind] || '';
@@ -457,10 +462,13 @@ function renderPanel() {
     else if (x.kind === 'eye' && x.toggle) ctl = `<button class="eye tog" data-in="${esc(x.tag)}" data-tog="1" data-cls="down" aria-label="${esc(x.label)}, tap to park or clear a box" aria-pressed="false">TAP</button>`;
     else if (x.kind === 'estop') ctl = `<button class="estop" data-in="${esc(x.tag)}" data-tog="1" aria-label="E-stop, tap to push in or pull out" aria-pressed="false"></button><span class="esn" data-esn="${esc(x.tag)}"></span>`;
     else if (x.kind === 'num') ctl = `<div class="numin"><button data-nstep="${esc(x.tag)}" data-d="-1" aria-label="${esc(x.label)} down">−</button><div class="lcd" data-num="${esc(x.tag)}"></div><button data-nstep="${esc(x.tag)}" data-d="1" aria-label="${esc(x.label)} up">+</button></div>`;
+    else if (x.kind === 'beat') ctl = `<div class="beat" data-beat="${esc(x.tag)}" role="img" aria-label="${esc(x.label)} heartbeat"><span><i></i>♥ BEAT</span></div>`;
     else if (x.kind === 'gauge') ctl = `<div class="tank" role="img" aria-label="${esc(x.label)} level"><i data-lvl="${esc(x.tag)}"></i><span data-num="${esc(x.tag)}"></span></div>`;
     a += `<div class="dev in">${ctl}<span class="plate">${esc(x.label)}</span>
       <span class="tagn">${x.kind === 'gauge' || x.kind === 'num' ? '' : `<i class="inled" data-led="${esc(x.tag)}"></i>`}${brk(x.tag)}</span>
       ${x.kind === 'pbnc' ? `<span class="nc">N.C.</span><button class="cut" data-cut="${esc(x.tag)}">✂ cut wire</button>` : ''}
+      ${x.kind === 'beat' ? `<button class="cut" data-cut="${esc(x.tag)}" data-unplug="1">🔌 unplug</button>` : ''}
+      ${x.flicker ? `<button class="cut" data-glint="${esc(x.tag)}">✨ glint</button>` : ''}
       ${x.note ? `<span class="tagn">${esc(x.note)}</span>` : ''}</div>`;
   });
   a += '</div><div class="prow">';
@@ -495,7 +503,9 @@ function updatePanel() {
   p.querySelectorAll('[data-lvl]').forEach(l => { const g = L.io.in.find(x => x.tag === l.dataset.lvl); const lo = g.min ?? 0, hi = g.max ?? 100; l.style.height = Math.max(0, Math.min(100, (num(l.dataset.lvl) - lo) / (hi - lo) * 100)) + '%'; });
   p.querySelectorAll('[data-esn]').forEach(n => { n.textContent = plc && plc.phys[n.dataset.esn] ? 'PULL TO RESET' : ''; });
   p.querySelectorAll('[data-nstep],[data-power]').forEach(b => { b.disabled = !plc; });
-  p.querySelectorAll('[data-cut]').forEach(c => { c.disabled = !plc; c.textContent = plc && plc.cut[c.dataset.cut] ? '🔧 fix wire' : '✂ cut wire'; });
+  p.querySelectorAll('[data-cut]').forEach(c => { c.disabled = !plc; const cut = plc && plc.cut[c.dataset.cut]; c.textContent = c.dataset.unplug ? (cut ? '🔌 plug in' : '🔌 unplug') : (cut ? '🔧 fix wire' : '✂ cut wire'); });
+  p.querySelectorAll('[data-beat]').forEach(b => { const t = b.dataset.beat; b.classList.toggle('on', !!(plc && plc.bits[t])); b.classList.toggle('dead', !!(plc && plc.cut[t])); });
+  p.querySelectorAll('[data-glint]').forEach(b => { b.disabled = !plc; });
   const note = $('pNote'); if (note) note.textContent = plc ? 'Input lights show what the PLC sees.' : 'Flip the key to RUN to try your program on this panel.';
 }
 const press = (tag, v) => { if (!plc) return; plc.phys[tag] = v ? 1 : 0; updatePanel(); };
@@ -512,6 +522,12 @@ $('panel').addEventListener('click', e => {
   const ns = e.target.closest('[data-nstep]');
   if (ns && plc) { const g = L.io.in.find(x => x.tag === ns.dataset.nstep); plc.phys[g.tag] = Math.max(g.min ?? 0, Math.min(g.max ?? 99, (plc.phys[g.tag] || 0) + (+ns.dataset.d))); updatePanel(); return; }
   if (e.target.closest('[data-power]') && plc) { powerBlip(); return; }
+  const gl = e.target.closest('[data-glint]');
+  if (gl && plc) {
+    const tag = gl.dataset.glint, P = plc; let n = 0;
+    const iv = setInterval(() => { if (plc !== P || ++n > 36) { clearInterval(iv); if (plc === P) { P.phys[tag] = 0; updatePanel(); } return; } P.phys[tag] = P.phys[tag] ? 0 : 1; }, 35);
+    return;
+  }
   const c = e.target.closest('[data-cut]');
   if (c && plc) { const g = c.dataset.cut; plc.cut[g] = plc.cut[g] ? 0 : 1; updatePanel(); }
 });

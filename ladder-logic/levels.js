@@ -18,6 +18,9 @@
                   estop = mushroom E-stop, maintained, wired N.C.
                   num = a number from a device (scanner), set with +/- (min, max)
                   eye with toggle: true = tap to park a box, tap to clear it
+                  eye with flicker: true = adds a "glint" button that chatters it
+                  beat = heartbeat from another system, flips every period ms
+                         by itself; "unplug" (cut) freezes it where it is
                   gauge = analog level the PLC reads as a number. It moves on
                   its own: start, rate (per second), by: { Output_Tag: rate }
                   while that output is on, min, max, unit
@@ -53,6 +56,8 @@
      ['between', tag, lo, hi, ms, 'message']      a number stays in range
      ['setN', tag, number]        a number input (scanner) sends this value
      ['power']                    power blips: OTEs and TONs clear, OTL bits stay
+     ['uncut', tag]               fix the wire / plug the heartbeat back in
+     ['chatter', tag, ms, periodMs, endState]  input flickers on/off
    ===================================================================== */
 
 window.WEEKS = [
@@ -62,7 +67,8 @@ window.WEEKS = [
   { n: 4, name: 'Week 4 · Counting' },
   { n: 5, name: 'Week 5 · The Line' },
   { n: 6, name: 'Week 6 · Numbers & One-Shots' },
-  { n: 7, name: 'Week 7 · On the Floor' }
+  { n: 7, name: 'Week 7 · On the Floor' },
+  { n: 8, name: 'Week 8 · Troubleshooting' }
 ];
 
 window.LEVELS = [
@@ -874,6 +880,192 @@ window.LEVELS = [
     ['tap', 'Reset_PB'], ['wait', 300], ['expect', { Ready_Light: 1, Z3_Motor: 1 }, 'RESET: back to running.'],
     ['power'], ['wait', 500], ['expect', { Ready_Light: 0, Z1_Motor: 0, Z2_Motor: 0, Z3_Motor: 0 }, 'Power blip: not ready, nothing moves.'],
     ['tap', 'Reset_PB'], ['wait', 300], ['expect', { Ready_Light: 1, Z1_Motor: 1, Z2_Motor: 1, Z3_Motor: 1 }, 'RESET after the blip: running again.']
+  ]
+},
+/* ------------------------------------------------------------ WEEK 8 */
+{
+  id: 'scan-order', week: 8, kind: 'debug',
+  title: 'One Scan Too Late',
+  from: 'Dale, Maintenance Supervisor',
+  story: "Pick-to-light totals on aisle 9. A contractor wrote it in three tidy steps: count the request, make the request, clear the request. Every rung looks right. I've read it five times. The total never moves. Not once. Go figure out why, then explain it to me slowly.",
+  goal: ['Each box past the eye adds exactly 1 to PICKS.', 'Count_Req still gets cleared after each count.'],
+  learn: [
+    { sym: '0→1→2', name: 'Scan order matters', text: 'The PLC solves rung 0, then 1, then 2, then starts over. A bit that is turned on and back off below the rung that reads it is gone before that rung ever sees it.' },
+    { sym: '↑', name: 'Moving rungs', text: 'The ↑ button on a rung moves it up one spot. Sometimes the fix is not a single new instruction.' }
+  ],
+  io: {
+    in: [{ tag: 'Pick_Eye', label: 'PICK EYE', kind: 'eye' }],
+    out: [],
+    bits: ['Count_Req', 'Eye_ONS'],
+    ints: [{ tag: 'Pick_Total', label: 'PICKS', start: 0 }]
+  },
+  tools: ['XIC', 'XIO', 'OTE', 'OTL', 'OTU', 'ONS', 'ADD', 'MOV', 'BRANCH'], par: 7,
+  start: [
+    { m: ['XIC Count_Req'], o: 'ADD Pick_Total 1 Pick_Total' },
+    { m: ['XIC Pick_Eye', 'ONS Eye_ONS'], o: 'OTL Count_Req' },
+    { m: ['XIC Count_Req'], o: 'OTU Count_Req' }
+  ],
+  hint: 'Rung 1 latches Count_Req and rung 2 unlatches it in the same scan, so rung 0 never sees it ON. Move rung 0 down below rung 1 (tap ↑ on rung 1).',
+  done: "Total's counting. I made the contractor read your fix. He said 'huh'. That's two people who've said 'huh' about your work.",
+  tests: [
+    ['wait', 200], ['expectN', { Pick_Total: 0 }, 'No picks yet: 0.'],
+    ['tap', 'Pick_Eye', 3], ['wait', 200], ['expectN', { Pick_Total: 3 }, 'Three boxes past the eye: PICKS should be 3.'],
+    ['expect', { Count_Req: 0 }, 'Count_Req should be cleared after each count, not left on.'],
+    ['press', 'Pick_Eye'], ['wait', 1000], ['release', 'Pick_Eye'], ['wait', 200], ['expectN', { Pick_Total: 4 }, 'A box held on the eye counts once: 4.']
+  ]
+},
+{
+  id: 'flicker', week: 8, kind: 'debug',
+  title: 'Glint',
+  from: 'Dale, Maintenance Supervisor',
+  story: "New shrink-wrap supplier. Shiny stuff. The case-count eye on the stretch line catches glints off the wrap and flickers, and every flicker counts as a case. We're 'shipping' about four times what we actually ship. A real case blocks the eye solid for at least half a second. A glint is a few hundredths of a second. Only count it if the eye has been blocked solid for 0.2 seconds. Use the GLINT button on the panel to see it happen.",
+  goal: ['A real case (eye blocked solid 0.2 s or more) counts once.', 'Glints and flicker never count.', 'A case with some flicker at the front and back still counts exactly once.'],
+  learn: [
+    { sym: '[TON] 0.2s', name: 'Debounce', text: 'Run the input through a short TON and use the timer .DN instead of the raw input. The flicker never lasts long enough for the timer to finish.' }
+  ],
+  io: {
+    in: [{ tag: 'Case_Eye', label: 'CASE EYE', kind: 'eye', flicker: true }],
+    out: [],
+    bits: ['Eye_ONS'],
+    timers: ['Eye_DB'],
+    ints: [{ tag: 'Case_Total', label: 'CASES', start: 0 }]
+  },
+  tools: ['XIC', 'XIO', 'OTE', 'OTL', 'OTU', 'TON', 'ONS', 'ADD', 'MOV', 'BRANCH'], par: 5,
+  start: [{ m: ['XIC Case_Eye', 'ONS Eye_ONS'], o: 'ADD Case_Total 1 Case_Total' }],
+  hint: 'New rung 0: XIC Case_Eye, TON Eye_DB 0.2s. Then in the counting rung, change XIC Case_Eye to XIC Eye_DB.DN.',
+  done: "Count matches the trucks again. Purchasing wants to know if we can 'debounce' the new wrap supplier. I said that's above my pay grade.",
+  tests: [
+    ['press', 'Case_Eye'], ['wait', 600], ['release', 'Case_Eye'], ['wait', 300],
+    ['press', 'Case_Eye'], ['wait', 600], ['release', 'Case_Eye'], ['wait', 300],
+    ['press', 'Case_Eye'], ['wait', 600], ['release', 'Case_Eye'], ['wait', 300],
+    ['expectN', { Case_Total: 3 }, 'Three real cases went by: CASES should be 3.'],
+    ['chatter', 'Case_Eye', 1500, 40, 0], ['wait', 300], ['expectN', { Case_Total: 3 }, 'A second and a half of glints and flicker. Nothing real went by: still 3.'],
+    ['chatter', 'Case_Eye', 240, 30, 1], ['wait', 600], ['chatter', 'Case_Eye', 300, 30, 0], ['wait', 300], ['expectN', { Case_Total: 4 }, 'A real case with flicker on the front and back edges counts exactly once: 4.']
+  ]
+},
+{
+  id: 'heartbeat', week: 8, kind: 'build',
+  title: 'Are You Still There?',
+  from: 'Dale, Maintenance Supervisor',
+  story: "The sorter gets its orders from the WMS over the network. If that link dies, the sorter keeps running blind and dumps everything down the reject lane. IT gave us a heartbeat bit: the WMS flips it on and off every second. If it stops flipping for 3 seconds (stuck ON or stuck OFF, either one), latch a COMM FAULT, stop the induct, and make somebody press RESET once the link is back. Use UNPLUG on the panel to kill the link.",
+  goal: ['Heartbeat flipping: induct runs when RUN is on.', 'Heartbeat stuck ON or stuck OFF for 3 s: COMM FAULT latches, induct stops.', 'Fault stays on until RESET, and RESET only clears it if the heartbeat is back.'],
+  learn: [
+    { sym: '⏱⏱', name: 'Watching for change', text: "One timer times while the heartbeat is ON, another while it's OFF. A healthy heartbeat resets each one every second. If either one ever finishes, the heartbeat is stuck." },
+    { sym: '♥', name: 'Heartbeats', text: 'Every link between systems in a warehouse (WMS, sorter, scanners, robots) should have one. A frozen bit looks exactly like a healthy one unless you watch it change.' }
+  ],
+  io: {
+    in: [
+      { tag: 'WMS_Beat', label: 'WMS LINK', kind: 'beat', period: 1000 },
+      { tag: 'Run_Sel', label: 'RUN', kind: 'sel', on: 'Run', off: 'Off' },
+      { tag: 'Reset_PB', label: 'RESET', kind: 'pb', color: 'blue' }
+    ],
+    out: [
+      { tag: 'Induct_Motor', label: 'INDUCT', kind: 'motor' },
+      { tag: 'Comm_Fault', label: 'COMM FAULT', kind: 'lamp', color: 'red' }
+    ],
+    timers: ['Beat_On_TMR', 'Beat_Off_TMR']
+  },
+  tools: ['XIC', 'XIO', 'OTE', 'OTL', 'OTU', 'TON', 'ONS', 'BRANCH'], par: 12,
+  hint: 'Rung 0: XIC WMS_Beat, TON Beat_On_TMR 3s. Rung 1: XIO WMS_Beat, TON Beat_Off_TMR 3s. Rung 2: XIC Beat_On_TMR.DN with a branch XIC Beat_Off_TMR.DN, OTL Comm_Fault. Rung 3: XIC Reset_PB, OTU Comm_Fault. Rung 4: XIC Run_Sel, XIO Comm_Fault, OTE Induct_Motor.',
+  done: "IT rebooted a switch at 2 AM without telling anybody. Sorter faulted out clean, zero mis-sorts. IT says they'll call next time. They won't. Doesn't matter now.",
+  tests: [
+    ['set', 'Run_Sel', 1], ['wait', 300], ['expect', { Induct_Motor: 1, Comm_Fault: 0 }, 'RUN on with a healthy heartbeat: the induct runs.'],
+    ['wait', 6000], ['expect', { Induct_Motor: 1, Comm_Fault: 0 }, 'Six seconds of a healthy heartbeat flipping every second: still running, no fault.'],
+    ['cut', 'WMS_Beat'], ['wait', 1500], ['expect', { Comm_Fault: 0 }, 'The link just died. Under 2 seconds without a change is not a fault yet.'],
+    ['wait', 2000], ['expect', { Comm_Fault: 1, Induct_Motor: 0 }, 'Over 3 seconds with no change: COMM FAULT on, induct stopped.'],
+    ['tap', 'Reset_PB'], ['wait', 300], ['expect', { Comm_Fault: 1, Induct_Motor: 0 }, 'RESET while the link is still dead: the fault comes right back.'],
+    ['uncut', 'WMS_Beat'], ['wait', 2000], ['expect', { Comm_Fault: 1, Induct_Motor: 0 }, 'Link is back, but nobody pressed RESET: still faulted.'],
+    ['tap', 'Reset_PB'], ['wait', 300], ['expect', { Comm_Fault: 0, Induct_Motor: 1 }, 'RESET with the link healthy: fault clears and the induct runs.'],
+    ['wait', 1300], ['cut', 'WMS_Beat'], ['wait', 4200], ['expect', { Comm_Fault: 1, Induct_Motor: 0 }, 'Link dies again, stuck the other way this time: COMM FAULT again.']
+  ]
+},
+{
+  id: 'no-ticket', week: 8, kind: 'debug',
+  title: 'No Ticket',
+  from: 'Dale, Maintenance Supervisor',
+  story: "Stretch wrapper in shipping. The OEM is out of business, there's no manual, no drawings, and nobody knows who wrote this program. All I've got is what the operator told me. Read the ladder, figure out what it does, find what's wrong. I'll be in my office.",
+  goal: ['Operator: "Pallet goes on, I hit START, table spins and the carriage goes up then down."', '"When it\'s done the DONE light comes on and I pull the pallet."', '"Next pallet, START again." (But the DONE light never comes on, so nobody knows when it\'s finished.)', 'START on a pallet that is already wrapped should do nothing.'],
+  learn: [
+    { sym: '?', name: 'Reading someone else\'s code', text: 'Go rung by rung and say out loud what each one does. Then flip to RUN and watch it. The bug is usually where what it does and what you said stop matching.' }
+  ],
+  io: {
+    in: [
+      { tag: 'Start_PB', label: 'START', kind: 'pb', color: 'green' },
+      { tag: 'Pallet_Eye', label: 'PALLET EYE', kind: 'eye', toggle: true }
+    ],
+    out: [
+      { tag: 'Turntable', label: 'TURNTABLE', kind: 'motor' },
+      { tag: 'Carriage_Up', label: 'CARRIAGE UP', kind: 'lamp', color: 'green' },
+      { tag: 'Carriage_Down', label: 'CARRIAGE DN', kind: 'lamp', color: 'amber' },
+      { tag: 'Done_Light', label: 'DONE', kind: 'lamp', color: 'green' }
+    ],
+    bits: ['Wrapping'],
+    timers: ['Wrap_TMR', 'Half_TMR']
+  },
+  tools: ['XIC', 'XIO', 'OTE', 'OTL', 'OTU', 'TON', 'CTU', 'RES', 'ONS', 'BRANCH'], par: 22,
+  start: [
+    { m: ['XIC Start_PB', 'XIC Pallet_Eye', 'XIO Done_Light', 'XIO Wrap_TMR.DN'], b: [['XIC Wrapping']], o: 'OTE Wrapping' },
+    { m: ['XIC Wrapping'], o: 'TON Wrap_TMR 6' },
+    { m: ['XIC Wrapping'], o: 'OTE Turntable' },
+    { m: ['XIC Wrapping'], o: 'TON Half_TMR 3' },
+    { m: ['XIC Wrapping', 'XIO Half_TMR.DN'], o: 'OTE Carriage_Up' },
+    { m: ['XIC Wrapping', 'XIC Half_TMR.DN'], o: 'OTE Carriage_Down' },
+    { m: ['XIC Wrap_TMR.DN'], o: 'OTL Done_Light' },
+    { m: ['XIC Pallet_Eye'], o: 'OTU Done_Light' }
+  ],
+  hint: 'Rung 6 latches DONE and rung 7 unlatches it in the very same scan because the pallet is still sitting there. DONE should clear when the pallet is REMOVED: change rung 7 to XIO Pallet_Eye.',
+  done: "Operators can see when it's done now. Turns out they've been pulling pallets halfway through the wrap for a year. Explains a few things about our damage claims.",
+  tests: [
+    ['tap', 'Start_PB'], ['wait', 300], ['expect', { Turntable: 0 }, 'START with no pallet on the table does nothing.'],
+    ['set', 'Pallet_Eye', 1], ['tap', 'Start_PB'], ['wait', 500], ['expect', { Turntable: 1, Carriage_Up: 1, Carriage_Down: 0 }, 'Pallet on, START: table spins, carriage goes up.'],
+    ['wait', 3000], ['expect', { Turntable: 1, Carriage_Up: 0, Carriage_Down: 1 }, 'Halfway through: carriage comes back down.'],
+    ['wait', 3000], ['expect', { Turntable: 0, Done_Light: 1 }, 'After 6 seconds: table stops and DONE comes on.'],
+    ['wait', 1000], ['expect', { Done_Light: 1 }, 'DONE stays on while the wrapped pallet sits there.'],
+    ['tap', 'Start_PB'], ['wait', 300], ['expect', { Turntable: 0 }, 'START on a pallet that is already wrapped does nothing.'],
+    ['set', 'Pallet_Eye', 0], ['wait', 300], ['expect', { Done_Light: 0 }, 'Operator pulls the pallet: DONE goes off.'],
+    ['set', 'Pallet_Eye', 1], ['tap', 'Start_PB'], ['wait', 500], ['expect', { Turntable: 1, Carriage_Up: 1 }, 'Next pallet, START: wrapping again.']
+  ]
+},
+{
+  id: 'night-shift', week: 8, kind: 'debug',
+  title: "Night Shift's Masterpiece",
+  from: 'Dale, Maintenance Supervisor',
+  story: "The merge conveyor with jam detect. Night shift 'improved' it. I count at least three things wrong and I'm not telling you which. The operators need: START and STOP (N.C.) like normal. Eye blocked 2 seconds straight is a jam, the conveyor stops, JAM light latches. RESET clears the jam but does not start the conveyor. No starting while jammed. Commission it and read every failed check carefully. Each one points at a different bug.",
+  goal: ['START starts, STOP (N.C.) stops, every time.', 'Eye blocked 2 s: JAM latches, conveyor stops.', 'Can\'t start while jammed. RESET clears the jam, then START runs again.'],
+  learn: [
+    { sym: '★', name: 'Week 8 boss', text: 'Fix one bug at a time and commission after each one. The checklist failing at a later step means you got the earlier one.' }
+  ],
+  io: {
+    in: [
+      { tag: 'Start_PB', label: 'START', kind: 'pb', color: 'green' },
+      { tag: 'Stop_PB', label: 'STOP', kind: 'pbnc', color: 'red' },
+      { tag: 'Jam_Eye', label: 'JAM EYE', kind: 'eye' },
+      { tag: 'Reset_PB', label: 'RESET', kind: 'pb', color: 'blue' }
+    ],
+    out: [
+      { tag: 'Merge_Motor', label: 'MERGE', kind: 'motor' },
+      { tag: 'Jam_Light', label: 'JAM', kind: 'lamp', color: 'red' }
+    ],
+    timers: ['Jam_TMR']
+  },
+  tools: ['XIC', 'XIO', 'OTE', 'OTL', 'OTU', 'TON', 'ONS', 'BRANCH'], par: 11,
+  start: [
+    { m: ['XIC Start_PB', 'XIO Stop_PB', 'XIO Jam_Light'], b: [['XIC Merge_Motor', 'WIRE']], o: 'OTE Merge_Motor' },
+    { m: ['XIC Jam_Eye'], o: 'TON Jam_TMR 20' },
+    { m: ['XIC Jam_TMR.DN'], o: 'OTL Jam_Light' },
+    { m: ['XIC Reset_PB'], o: 'OTU Jam_Light' }
+  ],
+  hint: 'Bug 1: STOP is N.C., so it needs XIC, not XIO. Bug 2: the seal-in branch reaches past STOP (clear the WIRE in branch box 2) so STOP can never break it. Bug 3: the jam timer preset is 20 seconds, not 2.',
+  done: "Three bugs, all fixed, and you didn't even need the hint. ...You didn't, right? Either way. Night shift is no longer allowed to 'improve' things. That's policy now. You wrote the policy. Congratulations.",
+  tests: [
+    ['tap', 'Start_PB'], ['wait', 300], ['expect', { Merge_Motor: 1 }, 'START should run the merge.'],
+    ['tap', 'Stop_PB'], ['wait', 300], ['expect', { Merge_Motor: 0 }, 'STOP should stop it.'],
+    ['tap', 'Start_PB'], ['wait', 300], ['tap', 'Jam_Eye', 3], ['wait', 300], ['expect', { Merge_Motor: 1, Jam_Light: 0 }, 'Boxes passing normally: still running, no jam.'],
+    ['press', 'Jam_Eye'], ['wait', 2500], ['expect', { Merge_Motor: 0, Jam_Light: 1 }, 'Eye blocked for 2.5 seconds: JAM on, merge stopped.'],
+    ['release', 'Jam_Eye'], ['wait', 500], ['tap', 'Start_PB'], ['wait', 300], ['expect', { Merge_Motor: 0, Jam_Light: 1 }, 'No starting while jammed.'],
+    ['tap', 'Reset_PB'], ['wait', 300], ['expect', { Merge_Motor: 0, Jam_Light: 0 }, 'RESET clears JAM but does not start the merge.'],
+    ['tap', 'Start_PB'], ['wait', 300], ['expect', { Merge_Motor: 1 }, 'START after the reset: running.'],
+    ['tap', 'Stop_PB'], ['wait', 300], ['expect', { Merge_Motor: 0 }, 'And STOP still stops it.']
   ]
 }
 ];
