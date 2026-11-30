@@ -143,6 +143,20 @@ button{font:inherit;color:inherit}
 .bx.cmp em{font-size:8.5px;letter-spacing:-.2px}
 .ons{display:block;font:700 9px 'Share Tech Mono',monospace;border:2px solid var(--rail);border-radius:3px;padding:3px 3px;background:var(--sheet)}
 .lit .ons{border-color:var(--run);color:var(--run);background:var(--runbg)}
+.estop{width:62px;height:62px;border-radius:50%;border:7px solid #f5d000;background:radial-gradient(circle at 40% 35%,#ff8a80,#d7332b 55%,#8e1b16);box-shadow:0 7px 0 #6d1410,0 8px 6px #0006;cursor:pointer;transition:transform .08s}
+.estop.on{transform:translateY(6px);box-shadow:0 1px 0 #6d1410}
+.esn{font:700 10px 'Chakra Petch',sans-serif;color:var(--red);min-height:13px;margin-top:8px;line-height:1}
+.numin{display:flex;align-items:center;gap:3px}
+.numin button{width:28px;height:40px;border-radius:7px;border:0;background:#2b3138;color:#fff;font:700 18px Nunito,sans-serif;cursor:pointer}
+.numin button:disabled{opacity:.5}
+.numin .lcd{min-width:36px;padding:0 6px;text-align:center}
+.eye.tog{padding-top:28px}
+.pwr{display:block;margin:6px auto 0;font:700 13px 'Chakra Petch',sans-serif;text-transform:uppercase;border:2px solid #0004;background:#f4f1e6;color:#1c2127;border-radius:8px;min-height:36px;padding:2px 12px;cursor:pointer}
+.pwr:disabled{opacity:.5}
+.panel.dark .out .lamp{background:radial-gradient(circle at 40% 35%,#fff5,transparent 50%),var(--off)!important;box-shadow:inset 0 -3px 0 #0003!important}
+.panel.dark .out .fan{animation:none!important}
+.panel.dark .out .mb,.panel.dark .out .cyl{fill:#4a525b!important}
+.panel.dark{filter:brightness(.55);transition:filter .1s}
 .tank{width:46px;height:56px;border:4px solid #9aa1a8;border-radius:6px 6px 10px 10px;background:#20252b;position:relative;overflow:hidden}
 .tank i{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(#e7c35a,#c99a1e);transition:height .1s linear}
 .tank span{position:absolute;inset:0;display:grid;place-items:center;font:700 13px 'Share Tech Mono',monospace;color:#fff;text-shadow:0 1px 2px #000}
@@ -341,7 +355,15 @@ $('list').addEventListener('click', e => {
 });
 
 /* ---------- editor state ---------- */
-let idx = 0, L = null, prog = [], hist = [], mode = 'prog', plc = null, loop = null, tick = 0;
+let idx = 0, L = null, prog = [], hist = [], mode = 'prog', plc = null, loop = null, tick = 0, blackout = 0;
+function powerBlip() {
+  if (!plc) return;
+  plc.powerUp(prog);
+  blackout = Date.now() + 900;
+  $('panel').classList.add('dark');
+  renderLadder(); updatePanel();
+  toast('Power blinked. Watch what comes back on by itself.');
+}
 
 function openLevel(i) {
   idx = i; L = LEVELS[i];
@@ -376,7 +398,9 @@ $('restart').onclick = () => {
 /* ---------- ticket ---------- */
 function ioDesc(x, dir) {
   if (x.kind === 'gauge') return `${esc(x.label)} level, ${x.min ?? 0} to ${x.max ?? 100}${esc(x.unit || '')} (a number)`;
-  const k = { pb: 'push button', pbnc: 'push button, wired N.C.', sel: 'selector switch', ls: 'limit switch', eye: 'photo eye (ON when blocked)', lamp: 'pilot light', motor: 'motor starter', horn: 'horn', sol: 'solenoid valve' }[x.kind] || '';
+  if (x.kind === 'num') return `${esc(x.label)}, a number ${x.min ?? 0} to ${x.max ?? 99}`;
+  if (x.kind === 'eye' && x.toggle) return `${esc(x.label)} photo eye (ON when a box is on it; tap to park a box)`;
+  const k = { estop: 'mushroom E-stop, wired N.C. (ON when pulled out)', pb: 'push button', pbnc: 'push button, wired N.C.', sel: 'selector switch', ls: 'limit switch', eye: 'photo eye (ON when blocked)', lamp: 'pilot light', motor: 'motor starter', horn: 'horn', sol: 'solenoid valve' }[x.kind] || '';
   return `${esc(x.label)} ${k}`;
 }
 function showTicket(first) {
@@ -429,10 +453,13 @@ function renderPanel() {
     let ctl = '';
     if (x.kind === 'pb' || x.kind === 'pbnc') ctl = `<button class="pb" data-in="${esc(x.tag)}" style="--c:${COLORS[x.color] || '#222'}" aria-label="${esc(x.label)} button, hold to press"></button>`;
     else if (x.kind === 'sel' || x.kind === 'ls') ctl = `<button class="sel" data-in="${esc(x.tag)}" data-tog="1" aria-label="${esc(x.label)} switch" aria-pressed="false"></button><div class="selt"><span class="o0">${esc(x.off || 'Off')}</span><span class="o1">${esc(x.on || 'On')}</span></div>`;
-    else if (x.kind === 'eye') ctl = `<button class="eye" data-in="${esc(x.tag)}" aria-label="${esc(x.label)}, hold to block the beam">HOLD</button>`;
+    else if (x.kind === 'eye' && !x.toggle) ctl = `<button class="eye" data-in="${esc(x.tag)}" aria-label="${esc(x.label)}, hold to block the beam">HOLD</button>`;
+    else if (x.kind === 'eye' && x.toggle) ctl = `<button class="eye tog" data-in="${esc(x.tag)}" data-tog="1" data-cls="down" aria-label="${esc(x.label)}, tap to park or clear a box" aria-pressed="false">TAP</button>`;
+    else if (x.kind === 'estop') ctl = `<button class="estop" data-in="${esc(x.tag)}" data-tog="1" aria-label="E-stop, tap to push in or pull out" aria-pressed="false"></button><span class="esn" data-esn="${esc(x.tag)}"></span>`;
+    else if (x.kind === 'num') ctl = `<div class="numin"><button data-nstep="${esc(x.tag)}" data-d="-1" aria-label="${esc(x.label)} down">−</button><div class="lcd" data-num="${esc(x.tag)}"></div><button data-nstep="${esc(x.tag)}" data-d="1" aria-label="${esc(x.label)} up">+</button></div>`;
     else if (x.kind === 'gauge') ctl = `<div class="tank" role="img" aria-label="${esc(x.label)} level"><i data-lvl="${esc(x.tag)}"></i><span data-num="${esc(x.tag)}"></span></div>`;
     a += `<div class="dev in">${ctl}<span class="plate">${esc(x.label)}</span>
-      <span class="tagn">${x.kind === 'gauge' ? '' : `<i class="inled" data-led="${esc(x.tag)}"></i>`}${brk(x.tag)}</span>
+      <span class="tagn">${x.kind === 'gauge' || x.kind === 'num' ? '' : `<i class="inled" data-led="${esc(x.tag)}"></i>`}${brk(x.tag)}</span>
       ${x.kind === 'pbnc' ? `<span class="nc">N.C.</span><button class="cut" data-cut="${esc(x.tag)}">✂ cut wire</button>` : ''}
       ${x.note ? `<span class="tagn">${esc(x.note)}</span>` : ''}</div>`;
   });
@@ -444,7 +471,7 @@ function renderPanel() {
   (io.ints || []).concat(io.show || []).forEach(x => {
     a += `<div class="dev out"><div class="lcd" data-num="${esc(x.tag)}" aria-live="off"></div><span class="plate">${esc(x.label)}</span><span class="tagn">${brk(x.tag)}</span></div>`;
   });
-  a += '</div><p class="note" id="pNote"></p>';
+  a += '</div>' + (io.power ? '<button class="pwr" data-power="1">⚡ Power blip</button>' : '') + '<p class="note" id="pNote"></p>';
   $('panel').innerHTML = a;
   updatePanel();
 }
@@ -453,7 +480,7 @@ function updatePanel() {
   p.querySelectorAll('[data-in]').forEach(b => {
     b.disabled = !plc;
     const v = plc ? !!plc.phys[b.dataset.in] : false;
-    b.classList.toggle(b.dataset.tog ? 'on' : 'down', v);
+    b.classList.toggle(b.dataset.cls || (b.dataset.tog ? 'on' : 'down'), v);
     if (b.dataset.tog) {
       b.setAttribute('aria-pressed', v);
       const t = b.parentNode.querySelector('.selt');
@@ -466,6 +493,8 @@ function updatePanel() {
   const num = t => plc ? plc.val(t) : startVal(t);
   p.querySelectorAll('[data-num]').forEach(n => { const g = (L.io.in || []).find(x => x.tag === n.dataset.num); n.textContent = num(n.dataset.num) + (g && g.unit ? g.unit : ''); });
   p.querySelectorAll('[data-lvl]').forEach(l => { const g = L.io.in.find(x => x.tag === l.dataset.lvl); const lo = g.min ?? 0, hi = g.max ?? 100; l.style.height = Math.max(0, Math.min(100, (num(l.dataset.lvl) - lo) / (hi - lo) * 100)) + '%'; });
+  p.querySelectorAll('[data-esn]').forEach(n => { n.textContent = plc && plc.phys[n.dataset.esn] ? 'PULL TO RESET' : ''; });
+  p.querySelectorAll('[data-nstep],[data-power]').forEach(b => { b.disabled = !plc; });
   p.querySelectorAll('[data-cut]').forEach(c => { c.disabled = !plc; c.textContent = plc && plc.cut[c.dataset.cut] ? '🔧 fix wire' : '✂ cut wire'; });
   const note = $('pNote'); if (note) note.textContent = plc ? 'Input lights show what the PLC sees.' : 'Flip the key to RUN to try your program on this panel.';
 }
@@ -480,6 +509,9 @@ const up = e => { const b = e.target.closest('[data-in]'); if (b && !b.dataset.t
 $('panel').addEventListener('click', e => {
   const t = e.target.closest('[data-tog]');
   if (t && plc) { plc.phys[t.dataset.in] = plc.phys[t.dataset.in] ? 0 : 1; updatePanel(); return; }
+  const ns = e.target.closest('[data-nstep]');
+  if (ns && plc) { const g = L.io.in.find(x => x.tag === ns.dataset.nstep); plc.phys[g.tag] = Math.max(g.min ?? 0, Math.min(g.max ?? 99, (plc.phys[g.tag] || 0) + (+ns.dataset.d))); updatePanel(); return; }
+  if (e.target.closest('[data-power]') && plc) { powerBlip(); return; }
   const c = e.target.closest('[data-cut]');
   if (c && plc) { const g = c.dataset.cut; plc.cut[g] = plc.cut[g] ? 0 : 1; updatePanel(); }
 });
@@ -494,9 +526,13 @@ function setMode(m) {
   if (m === 'run') {
     plc = new LL.PLC(L.io);
     let st = plc.scan(prog, 50);
-    loop = setInterval(() => { st = plc.scan(prog, 50); if (++tick % 2 === 0) { renderLadder(st); updatePanel(); } }, 50);
+    loop = setInterval(() => {
+      if (Date.now() < blackout) return;
+      $('panel').classList.remove('dark');
+      st = plc.scan(prog, 50); if (++tick % 2 === 0) { renderLadder(st); updatePanel(); }
+    }, 50);
     renderLadder(st);
-  } else { plc = null; if (L) renderLadder(); }
+  } else { plc = null; blackout = 0; $('panel').classList.remove('dark'); if (L) renderLadder(); }
   $('mProg').classList.toggle('on', m === 'prog'); $('mRun').classList.toggle('on', m === 'run');
   $('mProg').setAttribute('aria-pressed', m === 'prog'); $('mRun').setAttribute('aria-pressed', m === 'run');
   $('led').className = 'led ' + (m === 'run' ? 'r' : 'p'); $('ledT').textContent = m === 'run' ? 'RUNNING' : 'PROGRAM';
@@ -625,7 +661,7 @@ function tagGroups(op) {
 function numSrc() {
   const io = L.io, n = [];
   (io.ints || []).forEach(x => n.push([x.tag, 'integer']));
-  (io.in || []).filter(x => x.kind === 'gauge').forEach(x => n.push([x.tag, 'analog in']));
+  (io.in || []).filter(x => x.kind === 'gauge' || x.kind === 'num').forEach(x => n.push([x.tag, x.kind === 'num' ? 'number in' : 'analog in']));
   (io.counters || []).forEach(t => { n.push([t + '.ACC', 'count']); n.push([t + '.PRE', 'preset']); });
   return n;
 }

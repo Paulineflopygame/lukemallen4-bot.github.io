@@ -70,6 +70,7 @@
       this.phys = {}; this.cut = {}; this.bits = {}; this.tm = {}; this.ct = {}; this.ints = {}; this.ana = {}; this.t = 0;
       (io.in || []).forEach(i => {
         if (i.kind === 'gauge') { this.ana[i.tag] = i.start || 0; this.ints[i.tag] = Math.round(this.ana[i.tag]); }
+        else if (i.kind === 'num') { this.phys[i.tag] = i.start || 0; this.ints[i.tag] = i.start || 0; }
         else { this.phys[i.tag] = 0; this.bits[i.tag] = false; }
       });
       (io.out || []).forEach(o => { this.bits[o.tag] = false; });
@@ -111,8 +112,10 @@
           this.ints[i.tag] = Math.round(this.ana[i.tag]);
           return;
         }
+        if (i.kind === 'num') { this.ints[i.tag] = Math.trunc(this.phys[i.tag] || 0); return; }
         const p = !!this.phys[i.tag];
-        this.bits[i.tag] = this.cut[i.tag] ? false : (i.kind === 'pbnc' ? !p : p);
+        // N.C. devices (stop buttons, E-stops) send ON until someone pushes them
+        this.bits[i.tag] = this.cut[i.tag] ? false : ((i.kind === 'pbnc' || i.kind === 'estop') ? !p : p);
       });
     }
     // Is this condition instruction true? (ONS is handled in step(), it depends on power flow.)
@@ -184,6 +187,17 @@
           break;
       }
     }
+    // Power comes back: the pre-scan clears every OTE and TON (like a real controller).
+    // OTL bits, counters and integers keep their values. That is the whole lesson.
+    powerUp(prog) {
+      const each = c => { if (c && c.op === 'ONS' && c.tag) this.bits[c.tag] = false; };
+      prog.forEach(r => {
+        r.m.forEach(each); r.b.forEach(rw => rw.forEach(each));
+        const o = r.o; if (!o) return;
+        if (o.op === 'OTE' && o.tag) this.bits[o.tag] = false;
+        if (o.op === 'TON' && this.tm[o.tag]) Object.assign(this.tm[o.tag], { acc: 0, en: false, tt: false, dn: false });
+      });
+    }
     // One scan: read inputs, solve every rung top to bottom. Returns per-rung state for display.
     scan(prog, dt) {
       this.readInputs(dt);
@@ -210,6 +224,8 @@
       else if (k === 'release') plc.phys[a] = 0;
       else if (k === 'set') plc.phys[a] = b ? 1 : 0;
       else if (k === 'cut') plc.cut[a] = 1;
+      else if (k === 'setN') plc.phys[a] = b;
+      else if (k === 'power') { plc.powerUp(prog); }
       else if (k === 'tap') { for (let i = 0; i < (b || 1); i++) { plc.phys[a] = 1; run(150); plc.phys[a] = 0; run(150); } }
       else if (k === 'expect') {
         const bad = Object.keys(a).filter(t => plc.get(t) !== !!a[t]);

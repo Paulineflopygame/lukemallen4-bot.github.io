@@ -15,6 +15,9 @@
      io      in:  { tag, label, kind: pb | pbnc | sel | ls | eye | gauge, color }
                   pb = push button (N.O.), pbnc = push button wired N.C.,
                   sel = selector switch, ls = limit switch, eye = photo eye
+                  estop = mushroom E-stop, maintained, wired N.C.
+                  num = a number from a device (scanner), set with +/- (min, max)
+                  eye with toggle: true = tap to park a box, tap to clear it
                   gauge = analog level the PLC reads as a number. It moves on
                   its own: start, rate (per second), by: { Output_Tag: rate }
                   while that output is on, min, max, unit
@@ -22,6 +25,7 @@
              bits / timers / counters: internal tag names
              ints:  { tag, label, start } integer tags, shown as readouts
              show:  { tag, label } extra readouts, e.g. 'Box_CTR.ACC'
+             power: true  adds a "Power blip" button to the panel
      tools   instructions allowed: XIC XIO OTE OTL OTU TON CTU RES BRANCH
              ONS GRT LES GEQ LEQ EQU NEQ MOV ADD SUB
      par     instruction count for the "tight code" star
@@ -47,6 +51,8 @@
      ['flash', tag, ms, minMs, maxMs, 'message']  output must blink
      ['expectN', {tag: number}, 'message']        a number must match exactly
      ['between', tag, lo, hi, ms, 'message']      a number stays in range
+     ['setN', tag, number]        a number input (scanner) sends this value
+     ['power']                    power blips: OTEs and TONs clear, OTL bits stay
    ===================================================================== */
 
 window.WEEKS = [
@@ -55,7 +61,8 @@ window.WEEKS = [
   { n: 3, name: 'Week 3 · Timers' },
   { n: 4, name: 'Week 4 · Counting' },
   { n: 5, name: 'Week 5 · The Line' },
-  { n: 6, name: 'Week 6 · Numbers & One-Shots' }
+  { n: 6, name: 'Week 6 · Numbers & One-Shots' },
+  { n: 7, name: 'Week 7 · On the Floor' }
 ];
 
 window.LEVELS = [
@@ -672,6 +679,201 @@ window.LEVELS = [
     ['tap', 'Slower_PB'], ['wait', 200], ['expectN', { Speed_SP: 90 }, 'One push of SLOWER: 90.'],
     ['tap', 'Slower_PB', 9], ['wait', 200], ['expectN', { Speed_SP: 20 }, 'Nine more pushes of SLOWER would go to 0. It has to stop at 20.'],
     ['tap', 'Faster_PB'], ['wait', 200], ['expectN', { Speed_SP: 30 }, 'And FASTER still works from the bottom: 30.']
+  ]
+},
+/* ------------------------------------------------------------ WEEK 7 */
+{
+  id: 'zpa', week: 7, kind: 'build',
+  title: 'Zero Pressure',
+  from: 'Dale, Maintenance Supervisor',
+  story: "Welcome to the MDR line. Three zones of motorized rollers, each with its own motor card and its own photo eye. The rule on this line: boxes never push on each other. A zone runs if it's empty, or if the zone in front of it is moving. Zone 3 is the last one; it runs if it's empty or the takeaway conveyor says it's ready. Everything needs the RUN switch. Tap an eye to park a box on it, tap again to clear it.",
+  goal: ['Each zone runs if its own eye is clear OR the zone downstream is running.', 'Zone 3 runs if its eye is clear OR the takeaway is ready.', 'When the takeaway gets ready, the whole line releases together.', 'RUN off: everything stops.'],
+  learn: [
+    { sym: 'Z1→Z2→Z3', name: 'Zero pressure accumulation', text: "Each zone only looks at itself and the one in front of it. Use the downstream zone's motor bit as a contact. That's how the release ripples back up the line." }
+  ],
+  io: {
+    in: [
+      { tag: 'Run_Sel', label: 'RUN', kind: 'sel', on: 'Run', off: 'Off' },
+      { tag: 'Takeaway_Rdy', label: 'TAKEAWAY', kind: 'sel', on: 'Ready', off: 'Busy' },
+      { tag: 'Z1_Eye', label: 'ZONE 1 EYE', kind: 'eye', toggle: true },
+      { tag: 'Z2_Eye', label: 'ZONE 2 EYE', kind: 'eye', toggle: true },
+      { tag: 'Z3_Eye', label: 'ZONE 3 EYE', kind: 'eye', toggle: true }
+    ],
+    out: [
+      { tag: 'Z1_Motor', label: 'ZONE 1', kind: 'motor' },
+      { tag: 'Z2_Motor', label: 'ZONE 2', kind: 'motor' },
+      { tag: 'Z3_Motor', label: 'ZONE 3', kind: 'motor' }
+    ]
+  },
+  tools: ['XIC', 'XIO', 'OTE', 'OTL', 'OTU', 'TON', 'BRANCH'], par: 12,
+  hint: 'Rung 0: XIC Run_Sel, then XIC Takeaway_Rdy with a branch under it holding XIO Z3_Eye, OTE Z3_Motor. Rung 1: XIC Run_Sel, XIO Z2_Eye with a branch XIC Z3_Motor, OTE Z2_Motor. Rung 2: same for zone 1, looking at Z2_Motor.',
+  done: "Walked the line with the integrator's guy. He couldn't find two boxes touching. He asked if we'd hired someone from his company. Ha.",
+  tests: [
+    ['set', 'Run_Sel', 1], ['wait', 300], ['expect', { Z1_Motor: 1, Z2_Motor: 1, Z3_Motor: 1 }, 'RUN on, line empty: all three zones should run to pull boxes in.'],
+    ['set', 'Z3_Eye', 1], ['wait', 300], ['expect', { Z3_Motor: 0, Z2_Motor: 1, Z1_Motor: 1 }, 'A box reached zone 3 and the takeaway is busy: zone 3 stops and holds it. Zones 1 and 2 are empty, so they keep running.'],
+    ['set', 'Z2_Eye', 1], ['wait', 300], ['expect', { Z3_Motor: 0, Z2_Motor: 0, Z1_Motor: 1 }, 'A box in zone 2 with zone 3 stopped: zone 2 stops too. Zone 1 is empty and keeps running.'],
+    ['set', 'Z1_Eye', 1], ['wait', 300], ['expect', { Z3_Motor: 0, Z2_Motor: 0, Z1_Motor: 0 }, 'All three zones full: everything stopped, nobody touching.'],
+    ['set', 'Takeaway_Rdy', 1], ['wait', 300], ['expect', { Z3_Motor: 1, Z2_Motor: 1, Z1_Motor: 1 }, 'Takeaway ready: zone 3 runs, so zone 2 runs, so zone 1 runs. The whole train releases.'],
+    ['set', 'Takeaway_Rdy', 0], ['wait', 300], ['expect', { Z3_Motor: 0, Z2_Motor: 0, Z1_Motor: 0 }, 'Takeaway busy again with boxes still on every eye: everything holds.'],
+    ['set', 'Z3_Eye', 0], ['wait', 300], ['expect', { Z3_Motor: 1, Z2_Motor: 1, Z1_Motor: 1 }, 'The box left zone 3. Zone 3 is empty so it runs, and the zones behind it follow it up.'],
+    ['set', 'Run_Sel', 0], ['wait', 300], ['expect', { Z3_Motor: 0, Z2_Motor: 0, Z1_Motor: 0 }, 'RUN off: everything stops.']
+  ]
+},
+{
+  id: 'sorter', week: 7, kind: 'build',
+  title: 'Lane Assignment',
+  from: 'Dale, Maintenance Supervisor',
+  story: "The small sorter in returns. A scanner reads each box's barcode and the host system answers with a lane number. When the scanner says READ, grab that lane number and hang on to it. Lane 1 and lane 2 each have a divert with an eye right in front of it. When the box blocks a lane's eye, fire that divert only if the box is going to that lane, and only while it's on the eye. Anything else rides to the end. One box on the sorter at a time for now; tracking a whole train of boxes is a story for another day.",
+  goal: ['On READ: save the scanner lane into Dest_Lane.', 'Box on lane 1 eye and Dest_Lane = 1: fire divert 1 (only while on the eye).', 'Same for lane 2.', 'Any other lane number: no divert fires.'],
+  learn: [
+    { sym: '[EQU]', name: 'Decisions from data', text: 'EQU Dest_Lane 1 is true only when the number is exactly 1. Put it in series with the lane eye and you only fire for boxes meant for that lane.' },
+    { sym: '123→', name: 'Device numbers', text: 'The scanner number on the panel is an input, just like a button. It changes the moment a new box is scanned, so MOV it into your own tag when READ fires.' }
+  ],
+  io: {
+    in: [
+      { tag: 'Scan_Lane', label: 'SCANNER LANE', kind: 'num', min: 0, max: 9, start: 0 },
+      { tag: 'Scan_Read', label: 'READ', kind: 'pb', color: 'white' },
+      { tag: 'Lane1_Eye', label: 'LANE 1 EYE', kind: 'eye' },
+      { tag: 'Lane2_Eye', label: 'LANE 2 EYE', kind: 'eye' }
+    ],
+    out: [
+      { tag: 'Divert1_Sol', label: 'DIVERT 1', kind: 'sol' },
+      { tag: 'Divert2_Sol', label: 'DIVERT 2', kind: 'sol' }
+    ],
+    ints: [{ tag: 'Dest_Lane', label: 'DEST LANE', start: 0 }]
+  },
+  tools: ['XIC', 'XIO', 'OTE', 'ONS', 'GRT', 'LES', 'GEQ', 'LEQ', 'EQU', 'NEQ', 'MOV', 'ADD', 'SUB', 'BRANCH'], par: 8,
+  hint: 'Rung 0: XIC Scan_Read, MOV Scan_Lane into Dest_Lane. Rung 1: XIC Lane1_Eye, EQU Dest_Lane 1, OTE Divert1_Sol. Rung 2: XIC Lane2_Eye, EQU Dest_Lane 2, OTE Divert2_Sol.',
+  done: "Returns got through the whole afternoon without a single box in the wrong lane. The returns lead brought donuts. Save me one.",
+  tests: [
+    ['setN', 'Scan_Lane', 2], ['tap', 'Scan_Read'], ['setN', 'Scan_Lane', 0], ['wait', 200], ['expectN', { Dest_Lane: 2 }, 'The scanner read lane 2. Dest_Lane should hold 2, even after the scanner moves on.'],
+    ['press', 'Lane1_Eye'], ['wait', 200], ['expect', { Divert1_Sol: 0, Divert2_Sol: 0 }, 'A lane 2 box passing lane 1 should NOT fire divert 1.'],
+    ['release', 'Lane1_Eye'], ['press', 'Lane2_Eye'], ['wait', 200], ['expect', { Divert1_Sol: 0, Divert2_Sol: 1 }, 'At the lane 2 eye, divert 2 should fire.'],
+    ['release', 'Lane2_Eye'], ['wait', 200], ['expect', { Divert2_Sol: 0 }, 'Once the box clears the eye, divert 2 should retract.'],
+    ['setN', 'Scan_Lane', 1], ['tap', 'Scan_Read'], ['wait', 200], ['press', 'Lane1_Eye'], ['wait', 200], ['expect', { Divert1_Sol: 1, Divert2_Sol: 0 }, 'Next box is for lane 1: divert 1 should fire at the lane 1 eye.'],
+    ['release', 'Lane1_Eye'], ['wait', 200], ['expect', { Divert1_Sol: 0 }, 'Divert 1 retracts after the box is gone.'],
+    ['setN', 'Scan_Lane', 7], ['tap', 'Scan_Read'], ['wait', 200], ['press', 'Lane1_Eye'], ['wait', 200], ['release', 'Lane1_Eye'], ['press', 'Lane2_Eye'], ['wait', 200], ['expect', { Divert1_Sol: 0, Divert2_Sol: 0 }, 'A box for lane 7 should ride past both diverts to the end.'],
+    ['release', 'Lane2_Eye']
+  ]
+},
+{
+  id: 'ghost-restart', week: 7, kind: 'debug',
+  title: 'Ghost Restart',
+  from: 'Dale, Maintenance Supervisor',
+  story: "Storm last night. Power blinked for a second and the merge conveyor started back up by itself. A mechanic had his arm in it clearing a jam. He's fine. This time. The program uses latches for run and stop. Fix it so a power blip leaves the conveyor OFF until somebody pushes START. Use the Power blip button on the panel to see it happen.",
+  goal: ['START runs the conveyor, STOP (N.C.) stops it.', 'After a power blip the conveyor stays OFF until someone presses START.'],
+  learn: [
+    { sym: '⚡', name: 'What happens on power-up', text: 'When a PLC powers up it does a pre-scan: every OTE goes OFF and timers reset. Latched (OTL) bits keep whatever they were. So a latched run bit restarts the machine on its own.' },
+    { sym: '┤├ ║ ┤M├', name: 'Seal-in is the safe one', text: 'A seal-in circuit with OTE forgets everything on power loss. For anything that moves, that is exactly what you want.' }
+  ],
+  io: {
+    in: [
+      { tag: 'Start_PB', label: 'START', kind: 'pb', color: 'green' },
+      { tag: 'Stop_PB', label: 'STOP', kind: 'pbnc', color: 'red' }
+    ],
+    out: [{ tag: 'Merge_Motor', label: 'MERGE', kind: 'motor' }],
+    power: true
+  },
+  tools: ['XIC', 'XIO', 'OTE', 'OTL', 'OTU', 'BRANCH'], par: 4,
+  start: [
+    { m: ['XIC Start_PB'], o: 'OTL Merge_Motor' },
+    { m: ['XIO Stop_PB'], o: 'OTU Merge_Motor' }
+  ],
+  hint: 'Replace both rungs with one seal-in: XIC Start_PB with a branch XIC Merge_Motor, then XIC Stop_PB, then OTE Merge_Motor. Delete Rung 1.',
+  done: "Killed the main breaker on purpose this morning, twice. Conveyor sat there like a good conveyor both times. Thank you.",
+  tests: [
+    ['tap', 'Start_PB'], ['wait', 300], ['expect', { Merge_Motor: 1 }, 'START should run the merge.'],
+    ['tap', 'Stop_PB'], ['wait', 300], ['expect', { Merge_Motor: 0 }, 'STOP should stop it.'],
+    ['tap', 'Start_PB'], ['wait', 300], ['expect', { Merge_Motor: 1 }, 'START runs it again.'],
+    ['power'], ['wait', 500], ['expect', { Merge_Motor: 0 }, 'The power blinked. The merge must come back OFF and stay off.'],
+    ['wait', 2000], ['expect', { Merge_Motor: 0 }, 'Two seconds later, still off. Nobody pushed START.'],
+    ['tap', 'Start_PB'], ['wait', 300], ['expect', { Merge_Motor: 1 }, 'START after the blip should run it.']
+  ]
+},
+{
+  id: 'estop-zone', week: 7, kind: 'build',
+  title: 'Big Red Button',
+  from: 'Dale, Maintenance Supervisor',
+  story: "Every zone on this floor has a mushroom E-stop, wired normally closed. The safety relay does the real stopping, but the PLC has to play along. Rules: when an E-stop goes in, the conveyor stops and the zone is NOT ready. Pulling the E-stop back out does not restart anything. Somebody has to press RESET, and the blue READY light comes on, and THEN START will run it. RESET doesn't work while the E-stop is still in. Same rules after a power blip: not ready until RESET.",
+  goal: ['RESET (with the E-stop out) makes the zone READY. READY light on.', 'E-stop in: conveyor off, READY off.', 'START only works when READY. STOP (N.C.) stops it.', 'After an E-stop or a power blip: RESET, then START. Nothing restarts on its own.'],
+  learn: [
+    { sym: '(●)', name: 'Mushroom E-stop', text: 'Push it in to stop, pull it out to release. Wired N.C. like every stop: the input is ON when it is pulled out and everything is OK.' },
+    { sym: 'RESET→START', name: 'Two-step restart', text: 'Seal in a "ready" bit with RESET, broken by the E-stop. Then use that ready bit as a permissive in the run rung.' }
+  ],
+  io: {
+    in: [
+      { tag: 'EStop_OK', label: 'E-STOP', kind: 'estop' },
+      { tag: 'Reset_PB', label: 'RESET', kind: 'pb', color: 'blue' },
+      { tag: 'Start_PB', label: 'START', kind: 'pb', color: 'green' },
+      { tag: 'Stop_PB', label: 'STOP', kind: 'pbnc', color: 'red' }
+    ],
+    out: [
+      { tag: 'Ready_Light', label: 'READY', kind: 'lamp', color: 'blue' },
+      { tag: 'Conveyor_Motor', label: 'ZONE 4', kind: 'motor' }
+    ],
+    power: true
+  },
+  tools: ['XIC', 'XIO', 'OTE', 'OTL', 'OTU', 'TON', 'BRANCH'], par: 9,
+  hint: 'Rung 0: XIC Reset_PB with a branch XIC Ready_Light, then XIC EStop_OK, OTE Ready_Light. Rung 1: XIC Start_PB with a branch XIC Conveyor_Motor, then XIC Stop_PB, XIC Ready_Light, OTE Conveyor_Motor.',
+  done: "Safety walked the zone and hit every E-stop. Passed first try. They looked confused. Usually takes us three.",
+  tests: [
+    ['wait', 300], ['expect', { Ready_Light: 0, Conveyor_Motor: 0 }, 'Power up: the zone is not ready and nothing runs.'],
+    ['tap', 'Start_PB'], ['wait', 300], ['expect', { Conveyor_Motor: 0 }, 'START does nothing until the zone is reset.'],
+    ['tap', 'Reset_PB'], ['wait', 300], ['expect', { Ready_Light: 1, Conveyor_Motor: 0 }, 'RESET makes the zone READY. It does not start the conveyor.'],
+    ['tap', 'Start_PB'], ['wait', 300], ['expect', { Conveyor_Motor: 1 }, 'Ready plus START: the conveyor runs.'],
+    ['set', 'EStop_OK', 1], ['wait', 300], ['expect', { Conveyor_Motor: 0, Ready_Light: 0 }, 'E-stop pushed in: conveyor stops, READY goes off.'],
+    ['tap', 'Reset_PB'], ['wait', 300], ['expect', { Ready_Light: 0 }, 'RESET must not work while the E-stop is still in.'],
+    ['set', 'EStop_OK', 0], ['wait', 500], ['expect', { Conveyor_Motor: 0, Ready_Light: 0 }, 'Pulling the E-stop out restarts nothing. Still not ready.'],
+    ['tap', 'Start_PB'], ['wait', 300], ['expect', { Conveyor_Motor: 0 }, 'START without a RESET first still does nothing.'],
+    ['tap', 'Reset_PB'], ['tap', 'Start_PB'], ['wait', 300], ['expect', { Ready_Light: 1, Conveyor_Motor: 1 }, 'RESET, then START: running again.'],
+    ['tap', 'Stop_PB'], ['wait', 300], ['expect', { Conveyor_Motor: 0, Ready_Light: 1 }, 'STOP stops the conveyor. The zone is still READY.'],
+    ['tap', 'Start_PB'], ['wait', 300], ['power'], ['wait', 500], ['expect', { Conveyor_Motor: 0, Ready_Light: 0 }, 'Power blip: conveyor off and the zone not ready.'],
+    ['tap', 'Start_PB'], ['wait', 300], ['expect', { Conveyor_Motor: 0 }, 'After the blip START alone does nothing.']
+  ]
+},
+{
+  id: 'whole-zone', week: 7, kind: 'build',
+  title: 'The Whole Zone',
+  from: 'Dale, Maintenance Supervisor',
+  story: "Big one. The new MDR zone in outbound gets the works. Three zones of zero-pressure accumulation like before, but instead of a RUN switch the zone runs off a READY that you get from RESET, and loses on E-stop or a power blip. And the supervisor wants a LINE FULL beacon: if zone 1 has a box sitting on it, stopped, for 3 seconds straight, the line has backed all the way up. Beacon on until zone 1 moves again.",
+  goal: ['RESET with the E-stop out: READY. E-stop or power blip: not ready, everything stops.', 'Zero pressure on 3 zones, all needing READY.', 'Zone 1 blocked AND stopped for 3 s: LINE FULL beacon on.', 'Beacon off as soon as zone 1 moves.'],
+  learn: [
+    { sym: '★', name: 'Week 7 boss', text: "Plan it as blocks: a ready rung, three zone rungs, a timer, a beacon. Each one's small. Getting them all to agree is the job." }
+  ],
+  io: {
+    in: [
+      { tag: 'EStop_OK', label: 'E-STOP', kind: 'estop' },
+      { tag: 'Reset_PB', label: 'RESET', kind: 'pb', color: 'blue' },
+      { tag: 'Takeaway_Rdy', label: 'TAKEAWAY', kind: 'sel', on: 'Ready', off: 'Busy' },
+      { tag: 'Z1_Eye', label: 'ZONE 1 EYE', kind: 'eye', toggle: true },
+      { tag: 'Z2_Eye', label: 'ZONE 2 EYE', kind: 'eye', toggle: true },
+      { tag: 'Z3_Eye', label: 'ZONE 3 EYE', kind: 'eye', toggle: true }
+    ],
+    out: [
+      { tag: 'Ready_Light', label: 'READY', kind: 'lamp', color: 'blue' },
+      { tag: 'Full_Beacon', label: 'LINE FULL', kind: 'lamp', color: 'amber' },
+      { tag: 'Z1_Motor', label: 'ZONE 1', kind: 'motor' },
+      { tag: 'Z2_Motor', label: 'ZONE 2', kind: 'motor' },
+      { tag: 'Z3_Motor', label: 'ZONE 3', kind: 'motor' }
+    ],
+    timers: ['Full_TMR'],
+    power: true
+  },
+  tools: ['XIC', 'XIO', 'OTE', 'OTL', 'OTU', 'TON', 'CTU', 'RES', 'ONS', 'GRT', 'LES', 'EQU', 'MOV', 'BRANCH'], par: 21,
+  hint: 'Rung 0: XIC Reset_PB with a branch XIC Ready_Light, then XIC EStop_OK, OTE Ready_Light. Rungs 1-3: the zero pressure rungs from WO-122 with XIC Ready_Light instead of Run_Sel. Rung 4: XIC Z1_Eye, XIO Z1_Motor, TON Full_TMR 3s. Rung 5: XIC Full_TMR.DN, OTE Full_Beacon.',
+  done: "Outbound ran a full shift on your zone. Two E-stops, one breaker trip, zero boxes touching, and the beacon caught a backup on the dock before anyone else did. You're not new anymore.",
+  tests: [
+    ['wait', 300], ['expect', { Ready_Light: 0, Z1_Motor: 0, Z2_Motor: 0, Z3_Motor: 0 }, 'Power up: not ready, all zones stopped.'],
+    ['tap', 'Reset_PB'], ['wait', 300], ['expect', { Ready_Light: 1, Z1_Motor: 1, Z2_Motor: 1, Z3_Motor: 1 }, 'RESET: ready, and the empty zones all run.'],
+    ['set', 'Z3_Eye', 1], ['set', 'Z2_Eye', 1], ['wait', 300], ['expect', { Z3_Motor: 0, Z2_Motor: 0, Z1_Motor: 1 }, 'Boxes in zones 2 and 3, takeaway busy: those two hold, zone 1 runs.'],
+    ['set', 'Z1_Eye', 1], ['wait', 1500], ['expect', { Z1_Motor: 0, Full_Beacon: 0 }, 'Zone 1 full and stopped for 1.5 seconds: not long enough for LINE FULL yet.'],
+    ['wait', 2000], ['expect', { Full_Beacon: 1 }, 'Zone 1 has been blocked and stopped for 3.5 seconds: LINE FULL on.'],
+    ['set', 'Takeaway_Rdy', 1], ['wait', 300], ['expect', { Z1_Motor: 1, Z2_Motor: 1, Z3_Motor: 1, Full_Beacon: 0 }, 'Takeaway ready: everything releases and LINE FULL goes off right away.'],
+    ['set', 'EStop_OK', 1], ['wait', 300], ['expect', { Ready_Light: 0, Z1_Motor: 0, Z2_Motor: 0, Z3_Motor: 0 }, 'E-stop in: not ready, every zone stops.'],
+    ['set', 'EStop_OK', 0], ['wait', 500], ['expect', { Ready_Light: 0, Z1_Motor: 0, Z2_Motor: 0, Z3_Motor: 0 }, 'E-stop out: still nothing until RESET.'],
+    ['tap', 'Reset_PB'], ['wait', 300], ['expect', { Ready_Light: 1, Z3_Motor: 1 }, 'RESET: back to running.'],
+    ['power'], ['wait', 500], ['expect', { Ready_Light: 0, Z1_Motor: 0, Z2_Motor: 0, Z3_Motor: 0 }, 'Power blip: not ready, nothing moves.'],
+    ['tap', 'Reset_PB'], ['wait', 300], ['expect', { Ready_Light: 1, Z1_Motor: 1, Z2_Motor: 1, Z3_Motor: 1 }, 'RESET after the blip: running again.']
   ]
 }
 ];
