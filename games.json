@@ -106,5 +106,17 @@
     "titleColor": "#1d4f8c",
     "titleFont": "Oswald",
     "button": "#1d4f8c"
+  },
+  {
+    "id": "ladder-logic",
+    "title": "Ladder Logic",
+    "href": "/ladder-logic/",
+    "art": "art/ladder-logic.svg",
+    "blurb": "New controls tech, first month. Dale hands you work orders, from a lamp test button to a full case packer. Write the ladder, flip to RUN, and pass commissioning.",
+    "bg": "#2d3238",
+    "ink": "#e8ecef",
+    "titleColor": "#39d353",
+    "titleFont": "Chakra Petch",
+    "button": "#f2a900"
   }
 ]

@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ladder Logic</title>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Share+Tech+Mono&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plant-floor supervisor, dry, a little tired, quietly proud of you
+   IDEA: a new controls tech's first month, one work order at a time
+   PICTURE: an operator panel above a Studio-5000-style ladder sheet with green power flow
+   COLOUR and TYPE: panel grey, rail black, run green, fault red, amber; Chakra Petch + Share Tech Mono + Nunito */
+:root{color-scheme:light dark;--bg:light-dark(#e7eaee,#14171b);--ink:light-dark(#1c2127,#e6eaee);--soft:light-dark(#5d6873,#9eaab6);--card:light-dark(#fff,#1f242a);--sheet:light-dark(#ffffff,#1b1f24);--grid:light-dark(#eef1f4,#242a31);--rail:light-dark(#20252b,#c9d1d9);--run:#1fa64a;--runbg:light-dark(#d8f5e0,#173d24);--amber:#f2a900;--red:#d7332b;--blue:#2d6fd6;--enc:light-dark(#c3c8ce,#3a4048);--enc2:light-dark(#aab0b7,#2c3137)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:560px;margin:0 auto;padding:14px 10px 40px}
+h1,h2,h3{font-family:'Chakra Petch',Impact,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(40px,12vw,58px);text-align:center;color:var(--run);letter-spacing:1px;text-transform:uppercase;text-shadow:3px 3px 0 light-dark(#20252b,#000)}
+.sub{text-align:center;color:var(--soft);font-weight:800;margin:2px 0 12px}
+.mono{font-family:'Share Tech Mono',ui-monospace,monospace}
+button{font:inherit;color:inherit}
+.btn{font:700 17px 'Chakra Petch',sans-serif;text-transform:uppercase;min-height:48px;padding:8px 16px;border-radius:12px;border:0;background:var(--amber);color:#1c2127;cursor:pointer;box-shadow:0 4px 0 #a87500}
+.btn.alt{background:#2b3138;color:#fff;box-shadow:0 4px 0 #111}
+.btn.go{background:var(--run);color:#fff;box-shadow:0 4px 0 #0f6a2c}
+.btn:disabled{opacity:.45}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 #0006}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.back{display:block;text-align:center;margin-top:18px;color:var(--soft);font-weight:800}
+.hide{display:none!important}
+
+/* ---- map ---- */
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:12px}
+.stats div{background:var(--card);border-radius:10px;padding:5px;text-align:center}
+.stats b{display:block;font:700 22px 'Chakra Petch',sans-serif}
+.stats span{font-size:12px;color:var(--soft);font-weight:800}
+.wk{font:700 15px 'Chakra Petch',sans-serif;text-transform:uppercase;color:var(--soft);margin:16px 2px 6px;letter-spacing:.5px}
+.wo{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);border:0;border-left:6px solid var(--run);border-radius:12px;padding:10px 12px;margin-bottom:6px;cursor:pointer;min-height:58px;position:relative}
+.wo.debug{border-left-color:var(--red)}
+.wo.lock{opacity:.5;cursor:not-allowed;border-left-color:var(--soft)}
+.wo .num{font:13px 'Share Tech Mono',monospace;color:var(--soft);flex:none;width:52px}
+.wo .t{flex:1;font-weight:800;line-height:1.2}
+.wo .t small{display:block;font-weight:700;color:var(--soft);font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+.wo .st{flex:none;color:var(--amber);font-size:18px;letter-spacing:1px}
+.wo .st i{font-style:normal;color:light-dark(#c9ced4,#3c434b)}
+.new{position:absolute;top:-6px;right:8px;background:var(--red);color:#fff;font:700 11px 'Chakra Petch',sans-serif;padding:1px 7px;border-radius:8px;text-transform:uppercase}
+.intro{background:var(--card);border-radius:12px;padding:10px 12px;font-size:15px}
+.intro p{margin:0 0 6px}
+
+/* ---- editor ---- */
+.top{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.top .ttl{flex:1;font:700 18px 'Chakra Petch',sans-serif;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top .ttl small{display:block;font:12px 'Share Tech Mono',monospace;color:var(--soft)}
+.sm{font:700 14px 'Chakra Petch',sans-serif;text-transform:uppercase;min-height:40px;padding:4px 10px;border-radius:10px;border:0;background:var(--card);cursor:pointer;flex:none}
+.sm.on{background:var(--amber);color:#1c2127}
+
+.panel{background:linear-gradient(var(--enc),var(--enc2));border-radius:14px;padding:10px 10px 8px;border:3px solid light-dark(#8e959d,#1d2125);box-shadow:inset 0 2px 0 #fff4;position:relative}
+.panel .note{font-size:12px;font-weight:800;color:light-dark(#3d454d,#b5bec7);text-align:center;margin:4px 0 0}
+.prow{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 14px}
+.prow+.prow{margin-top:8px;padding-top:8px;border-top:2px dashed #0002}
+.dev{display:flex;flex-direction:column;align-items:center;gap:3px;width:86px;text-align:center}
+.plate{background:#f4f1e6;color:#1c2127;font:700 11px 'Chakra Petch',sans-serif;padding:1px 5px;border-radius:3px;border:1px solid #0004;text-align:center;line-height:1.2;max-width:100%}
+.tagn{font:10px/1.2 'Share Tech Mono',monospace;color:light-dark(#2f363d,#c6ced6);max-width:100%;word-break:break-word}
+.inled{display:inline-block;width:8px;height:8px;border-radius:50%;background:#555;margin-right:3px;vertical-align:middle;box-shadow:inset 0 1px 1px #0006}
+.inled.on{background:#ffb000;box-shadow:0 0 6px #ffb000}
+.pb{width:54px;height:54px;border-radius:50%;border:5px solid #9aa1a8;background:radial-gradient(circle at 40% 35%,#fff7,transparent 45%),var(--c,#222);box-shadow:0 5px 0 #0007,inset 0 -4px 0 #0004;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .05s}
+.pb.down{transform:translateY(4px);filter:brightness(.8);box-shadow:0 1px 0 #0007,inset 0 3px 4px #0006}
+.pb:disabled{cursor:default}
+.nc{font:700 9px 'Chakra Petch',sans-serif;background:var(--red);color:#fff;padding:0 4px;border-radius:3px}
+.cut{font:700 11px Nunito,sans-serif;border:0;background:none;text-decoration:underline;color:light-dark(#3d454d,#c6ced6);cursor:pointer;padding:2px}
+.sel{width:54px;height:54px;border-radius:50%;border:5px solid #9aa1a8;background:#222;position:relative;cursor:pointer;box-shadow:0 4px 0 #0007}
+.sel::after{content:'';position:absolute;left:50%;top:6px;bottom:6px;width:12px;margin-left:-6px;border-radius:5px;background:#e6e6e6;transform:rotate(-45deg);transition:transform .15s}
+.sel.on::after{transform:rotate(45deg)}
+.selt{font:700 10px 'Chakra Petch',sans-serif;display:flex;justify-content:space-between;width:64px;color:light-dark(#2f363d,#c6ced6)}
+.selt .a{opacity:1}.selt span{opacity:.4}
+.eye{width:64px;height:54px;border-radius:10px;border:3px solid #555;background:#2b3138;position:relative;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;color:#fff;font:700 10px 'Chakra Petch',sans-serif;padding-top:30px}
+.eye::before{content:'';position:absolute;left:4px;right:4px;top:15px;height:3px;background:#ff3b30;box-shadow:0 0 6px #ff3b30}
+.eye::after{content:'';position:absolute;left:21px;top:6px;width:18px;height:20px;background:#c4914f;border:2px solid #8a6230;opacity:0;transition:opacity .08s}
+.eye.down::after{opacity:1}
+.out .lamp{width:46px;height:46px;border-radius:50%;border:5px solid #9aa1a8;background:radial-gradient(circle at 40% 35%,#fff5,transparent 50%),var(--off);box-shadow:inset 0 -3px 0 #0003}
+.out.on .lamp{background:radial-gradient(circle at 40% 35%,#fff,transparent 55%),var(--c);box-shadow:0 0 18px var(--c),0 0 4px var(--c)}
+.ico{width:52px;height:46px;display:grid;place-items:center}
+.ico svg{width:46px;height:46px;overflow:visible}
+.motor .fan{transform-origin:23px 23px}
+.out.on.motor .fan{animation:spin .5s linear infinite}
+.out.on.motor .mb{fill:var(--run)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.horn .w{opacity:0}
+.out.on.horn .w{opacity:1;animation:pulse .4s ease-in-out infinite alternate}
+.out.on.horn .hb{fill:var(--amber)}
+@keyframes pulse{from{opacity:.3}to{opacity:1}}
+.sol .rod{transition:transform .15s}
+.out.on.sol .rod{transform:translateX(14px)}
+.out.on.sol .cyl{fill:var(--run)}
+
+.key{display:flex;align-items:center;justify-content:center;gap:8px;margin:10px 0 8px}
+.seg{display:flex;background:var(--card);border-radius:12px;padding:3px;gap:3px}
+.seg button{font:700 15px 'Chakra Petch',sans-serif;border:0;border-radius:9px;min-height:40px;min-width:78px;background:none;cursor:pointer;color:var(--soft)}
+.seg button.on{background:#2b3138;color:#fff}
+.seg button.on.r{background:var(--run)}
+.seg button.on.p{background:var(--amber);color:#1c2127}
+.led{font:700 12px 'Chakra Petch',sans-serif;display:flex;align-items:center;gap:5px;color:var(--soft)}
+.led i{width:12px;height:12px;border-radius:50%;background:#666}
+.led.r i{background:var(--run);box-shadow:0 0 8px var(--run);animation:blink 1s steps(2) infinite}
+.led.p i{background:var(--amber)}
+@keyframes blink{50%{opacity:.4}}
+
+/* ---- ladder ---- */
+.sheet{background:var(--sheet);border-radius:12px;padding:8px 6px 10px;overflow-x:auto;background-image:linear-gradient(var(--grid) 1px,transparent 1px);background-size:100% 18px}
+.rung{min-width:350px;margin-bottom:6px}
+.rh{display:flex;align-items:center;gap:4px;min-height:30px;padding:0 2px}
+.rn{font:12px 'Share Tech Mono',monospace;color:var(--soft);flex:1}
+.rb{font:700 12px 'Chakra Petch',sans-serif;border:1px solid light-dark(#c9ced4,#3a4149);background:var(--card);border-radius:8px;min-height:32px;min-width:32px;padding:0 8px;cursor:pointer}
+.run .rb{display:none}
+.lad{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) minmax(0,1.45fr);grid-auto-rows:56px;border-left:4px solid var(--rail);border-right:4px solid var(--rail)}
+.run .lad{border-left-color:var(--run)}
+.cell{position:relative;cursor:pointer;display:flex;flex-direction:column;align-items:center}
+.run .cell{cursor:default}
+.cell.ln::before{content:'';position:absolute;left:0;right:0;top:35px;height:3px;background:var(--rail)}
+.cell.ln.pw::before{background:var(--run)}
+.v{position:absolute;width:3px;top:calc(35px - var(--up)*56px);height:calc(var(--up)*56px + 3px);background:var(--rail);z-index:1}
+.v.l{left:0}.v.r{right:0}
+.v.pw{background:var(--run)}
+.tg{position:relative;z-index:2;font:10px/1.05 'Share Tech Mono',monospace;text-align:center;margin-top:2px;height:21px;display:flex;align-items:flex-end;justify-content:center;padding:0 1px;overflow:hidden;word-break:break-word}
+.sym{position:absolute;top:24px;left:50%;transform:translateX(-50%);z-index:2;display:flex;align-items:center;justify-content:center}
+.k{display:block;width:18px;height:24px;border-left:3px solid var(--rail);border-right:3px solid var(--rail);background:var(--sheet);position:relative}
+.k.x::after{content:'';position:absolute;left:50%;top:-2px;bottom:-2px;width:2.5px;background:var(--rail);transform:rotate(30deg)}
+.lit .k{border-color:var(--run);background:var(--runbg)}
+.lit .k.x::after{background:var(--run)}
+.co{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;border-left:3px solid var(--rail);border-right:3px solid var(--rail);background:var(--sheet);font:700 12px 'Share Tech Mono',monospace}
+.co.res{width:36px;font-size:10px}
+.lit .co{border-color:var(--run);background:var(--runbg);color:var(--run)}
+.bx{position:absolute;top:3px;left:4px;right:4px;bottom:3px;z-index:2;border:2px solid var(--rail);border-radius:4px;background:var(--sheet);display:flex;flex-direction:column;align-items:center;justify-content:center;font:10px/1.15 'Share Tech Mono',monospace;text-align:center;padding:0 2px;overflow:hidden}
+.bx b{font-weight:700;font-size:11px}
+.bx em{font-style:normal;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lit .bx{border-color:var(--run)}
+.bx.dn{background:var(--runbg)}
+.add{position:absolute;top:24px;left:50%;transform:translateX(-50%);z-index:2;width:24px;height:24px;border-radius:6px;border:1.5px dashed light-dark(#9aa3ad,#56606b);color:light-dark(#9aa3ad,#56606b);font:700 16px/20px Nunito,sans-serif;text-align:center;background:var(--sheet)}
+.cell.ln>.add{border-style:solid;border-color:transparent;background:none;color:light-dark(#b6bdc5,#4a535d)}
+.run .add{display:none}
+.cell.sel1{background:#f2a90033;border-radius:6px}
+.acts{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px;margin-top:10px}
+.how{font-size:14px;color:var(--soft);margin:10px 2px 0}
+
+/* ---- overlays ---- */
+.ov{position:fixed;inset:0;z-index:10;display:none;place-items:center;background:#0b0d10c4;padding:12px;overflow:auto}
+.ov.on{display:grid}
+.card{background:var(--card);color:var(--ink);border-radius:16px;padding:16px;max-width:520px;width:100%;box-shadow:0 10px 40px #0007}
+.card .k1{font:13px 'Share Tech Mono',monospace;color:var(--soft);margin:0 0 4px}
+.card h2{font-size:28px;margin-bottom:4px}
+.card .from{font-weight:800;color:var(--soft);font-size:14px;margin:0 0 8px}
+.card p{margin:0 0 10px}
+.card ul{margin:0 0 10px;padding-left:20px}
+.card li{margin-bottom:3px}
+.card h3{font-size:15px;text-transform:uppercase;letter-spacing:.5px;margin:12px 0 6px;color:var(--soft)}
+.learn{display:flex;gap:10px;align-items:flex-start;background:var(--runbg);border-radius:10px;padding:8px 10px;margin-bottom:6px}
+.learn .s{flex:none;font:700 15px 'Share Tech Mono',monospace;color:var(--run);min-width:54px;text-align:center;padding-top:1px}
+.learn b{display:block}
+.learn span{font-size:14px}
+.iot{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:10px}
+.iot td{padding:4px 6px;border-bottom:1px solid light-dark(#e3e6ea,#2c333b);vertical-align:top}
+.iot td:first-child{font:13px 'Share Tech Mono',monospace;white-space:nowrap}
+.par{font-weight:800;font-size:14px;background:light-dark(#fff4d4,#3a3112);border-radius:8px;padding:6px 10px}
+.hintbox{background:light-dark(#e7efff,#1b2a44);border-radius:10px;padding:8px 10px;font-size:15px;margin-bottom:10px}
+.card .btn{width:100%;margin-top:6px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+.pick{align-items:end}
+.pick .card{border-radius:16px 16px 12px 12px;max-height:88vh;overflow:auto}
+.ops{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.op{display:flex;flex-direction:column;align-items:center;gap:2px;border:2px solid light-dark(#d5dae0,#38404a);background:var(--sheet);border-radius:10px;padding:6px 8px 4px;min-width:62px;cursor:pointer}
+.op.on{border-color:var(--amber);background:light-dark(#fff4d4,#3a3112)}
+.op .sym{position:static;transform:none;height:28px}
+.op small{font:700 12px 'Share Tech Mono',monospace}
+.opd{font-size:14px;color:var(--soft);min-height:2.6em;margin:0 0 6px}
+.tgrp{font:700 12px 'Chakra Petch',sans-serif;text-transform:uppercase;color:var(--soft);margin:6px 0 4px}
+.tags{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tagb{font:14px 'Share Tech Mono',monospace;text-align:left;border:2px solid light-dark(#d5dae0,#38404a);background:var(--sheet);border-radius:9px;padding:8px;min-height:44px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tagb.on{border-color:var(--amber);background:light-dark(#fff4d4,#3a3112)}
+.tagb small{display:block;font:11px Nunito,sans-serif;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prerow{display:flex;align-items:center;gap:8px;margin:10px 0 4px;font-weight:800}
+.prerow input{width:84px;font:18px 'Share Tech Mono',monospace;text-align:center;min-height:44px;border-radius:9px;border:2px solid light-dark(#d5dae0,#38404a);background:var(--sheet);color:var(--ink)}
+.prerow button{width:44px;min-height:44px;border-radius:9px;border:0;background:#2b3138;color:#fff;font:700 20px Nunito,sans-serif;cursor:pointer}
+
+.chk{list-style:none;padding:0;margin:0 0 10px}
+.chk li{display:flex;gap:8px;padding:5px 0;border-bottom:1px solid light-dark(#e3e6ea,#2c333b);font-size:15px}
+.chk li b{flex:none;width:20px;text-align:center}
+.chk li.ok b{color:var(--run)}
+.chk li.no b{color:var(--red)}
+.chk li.no{font-weight:800}
+.got{display:block;font-weight:700;color:var(--red);font-size:14px}
+.stars{font-size:44px;text-align:center;letter-spacing:6px;color:var(--amber);margin:4px 0}
+.stars i{font-style:normal;color:light-dark(#d5dae0,#3c434b)}
+.stamp{display:inline-block;font:700 22px 'Chakra Petch',sans-serif;border:4px solid var(--run);color:var(--run);border-radius:8px;padding:0 10px;transform:rotate(-6deg);margin-bottom:6px;animation:stamp .35s ease-out}
+.stamp.f{border-color:var(--red);color:var(--red)}
+@keyframes stamp{from{transform:rotate(-6deg) scale(2.2);opacity:0}}
+.why{font-size:14px;margin:0 0 8px}
+.why div{padding:2px 0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1c2127ee;color:#fff;border-radius:10px;padding:8px 14px;font-weight:800;font-size:15px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:20;max-width:90vw;text-align:center}
+.toast.on{opacity:1}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main class="wrap" id="map">
+  <h1>Ladder Logic</h1>
+  <p class="sub">Seacoast Fulfillment Center · Controls Dept.</p>
+  <div class="stats">
+    <div><b id="sDone">0</b><span>Work orders</span></div>
+    <div><b id="sStars">0</b><span>Stars</span></div>
+    <div><b id="sScore">0</b><span>Score</span></div>
+  </div>
+  <div class="intro">
+    <p><b>You're the new controls tech.</b> Dale hands you a work order, you write the ladder logic, then you commission it. If it does what the ticket says, it passes.</p>
+    <p style="margin:0">Three stars per order: <b>it works</b>, <b>tight code</b> (at or under the instruction count), and <b>no hint</b>.</p>
+  </div>
+  <div id="list"></div>
+  <div id="mapBoard"></div>
+  <a class="back" href="/">← Back to Dad's Arcade</a>
+</main>
+
+<main class="wrap hide" id="ed">
+  <div class="top">
+    <button class="sm" id="toMap" aria-label="Back to work orders">← Orders</button>
+    <div class="ttl"><small id="edNum"></small><span id="edT"></span></div>
+    <button class="sm" id="tkBtn">Ticket</button>
+    <button class="sm" id="hintBtn">Hint</button>
+  </div>
+  <div class="panel" id="panel"></div>
+  <div class="key">
+    <div class="seg" role="group" aria-label="Controller mode">
+      <button class="p on" id="mProg" aria-pressed="true">PROG</button>
+      <button class="r" id="mRun" aria-pressed="false">RUN</button>
+    </div>
+    <span class="led p" id="led"><i></i><span id="ledT">PROGRAM</span></span>
+  </div>
+  <div class="sheet" id="sheet"></div>
+  <div class="acts">
+    <button class="btn alt" id="addR">+ Rung</button>
+    <button class="btn alt" id="undo">Undo</button>
+    <button class="btn go" id="verify">Commission</button>
+  </div>
+  <p class="how" id="how">Tap a box to drop in an instruction. Flip to <b>RUN</b> to try it on the panel yourself. Hit <b>Commission</b> when you think it's right and Dale will run it through the checklist.</p>
+  <button class="cut" id="restart" style="display:block;margin:8px auto 0">Start this order over</button>
+</main>
+
+<div class="ov" id="ticket"><div class="card" id="tkCard"></div></div>
+<div class="ov pick" id="pick"><div class="card" id="pkCard"></div></div>
+<div class="ov" id="res"><div class="card" id="resCard"></div></div>
+<div class="toast" id="toast" aria-live="polite"></div>
+
+<script src="/scores.js"></script>
+<script src="engine.js"></script>
+<script src="levels.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const brk = t => esc(t).replace(/_/g, '_<wbr>').replace(/\./g, '<wbr>.');
+const { COLS } = LL;
+const LEVELS = window.LEVELS, WEEKS = window.WEEKS || [];
+const GAME = 'ladder-logic';
+const COLORS = { green: '#1fa64a', red: '#d7332b', amber: '#f2a900', yellow: '#f5d000', blue: '#2d6fd6', black: '#1e2226', white: '#eee' };
+const OFF = { green: '#1d3a26', red: '#3d1a18', amber: '#3d3010', yellow: '#3d3910', blue: '#18263d', white: '#555' };
+const OPINFO = {
+  XIC: ['Examine If Closed', 'True when the tag is ON.'],
+  XIO: ['Examine If Open', 'True when the tag is OFF.'],
+  WIRE: ['Wire', 'Plain wire. Carries power straight through this box on a branch.'],
+  OTE: ['Output Energize', 'Tag ON while the rung is true, OFF when it is not.'],
+  OTL: ['Output Latch', 'Rung true: tag ON. Rung false: leaves it alone.'],
+  OTU: ['Output Unlatch', 'Rung true: tag OFF. Rung false: leaves it alone.'],
+  TON: ['Timer On Delay', 'Times while the rung is true. .DN turns on at the preset. Resets when the rung goes false.'],
+  CTU: ['Count Up', 'Adds 1 each time the rung goes false to true. .DN at the preset.'],
+  RES: ['Reset', 'Zeroes a timer or counter while the rung is true.']
+};
+
+/* ---------- save ---------- */
+let S = { done: {}, hint: {}, prog: {}, seen: [] };
+try { S = Object.assign(S, JSON.parse(localStorage.getItem('ladderLogic') || '{}')); } catch (e) {}
+const persist = () => { try { localStorage.setItem('ladderLogic', JSON.stringify(S)); } catch (e) {} };
+const totalStars = () => LEVELS.reduce((a, l) => a + (S.done[l.id] || 0), 0);
+const score = () => totalStars() * 100;
+const doneCount = () => LEVELS.filter(l => S.done[l.id]).length;
+const unlocked = i => i === 0 || !!S.done[LEVELS[i - 1].id] || !!S.done[LEVELS[i].id];
+const woNum = i => 'WO-' + (101 + i);
+
+let toastT;
+function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
+
+/* ---------- map ---------- */
+function renderMap() {
+  $('sDone').textContent = doneCount() + '/' + LEVELS.length;
+  $('sStars').textContent = totalStars() + '/' + LEVELS.length * 3;
+  $('sScore').textContent = score().toLocaleString();
+  const weeks = [...new Set(LEVELS.map(l => l.week))].sort((a, b) => a - b);
+  const seen = S.seen || [];
+  let h = '';
+  weeks.forEach(w => {
+    const wk = WEEKS.find(x => x.n === w);
+    h += `<div class="wk">${esc(wk ? wk.name : 'Week ' + w)}</div>`;
+    LEVELS.forEach((l, i) => {
+      if (l.week !== w) return;
+      const ok = unlocked(i), st = S.done[l.id] || 0;
+      const isNew = seen.length && !seen.includes(l.id);
+      h += `<button class="wo ${l.kind === 'debug' ? 'debug' : ''} ${ok ? '' : 'lock'}" data-i="${i}" ${ok ? '' : 'aria-disabled="true"'}>
+        ${isNew ? '<span class="new">New</span>' : ''}
+        <span class="num">${woNum(i)}</span>
+        <span class="t"><small>${l.kind === 'debug' ? 'Troubleshoot' : 'New program'}</small>${esc(l.title)}</span>
+        <span class="st" aria-label="${st} of 3 stars">${ok ? '★'.repeat(st) + '<i>' + '★'.repeat(3 - st) + '</i>' : '🔒'}</span></button>`;
+    });
+  });
+  if (doneCount() === LEVELS.length) h += `<div class="intro" style="margin-top:10px"><b>Inbox empty.</b> That's every work order Dale has written so far. He's working on more. Go back and grab any stars you missed.</div>`;
+  $('list').innerHTML = h;
+  S.seen = LEVELS.map(l => l.id); persist();
+  if (window.Arcade) Arcade.board($('mapBoard'), GAME, score(), doneCount() + ' work orders', score().toLocaleString());
+}
+$('list').addEventListener('click', e => {
+  const b = e.target.closest('.wo'); if (!b) return;
+  const i = +b.dataset.i;
+  if (!unlocked(i)) { toast('Finish the order above it first.'); return; }
+  openLevel(i);
+});
+
+/* ---------- editor state ---------- */
+let idx = 0, L = null, prog = [], hist = [], mode = 'prog', plc = null, loop = null, tick = 0;
+
+function openLevel(i) {
+  idx = i; L = LEVELS[i];
+  prog = S.prog[L.id] ? LL.clone(S.prog[L.id]) : LL.fromSpec(L.start);
+  hist = [];
+  setMode('prog');
+  $('edNum').textContent = woNum(i) + (L.kind === 'debug' ? ' · FIX' : '');
+  $('edT').textContent = L.title;
+  $('hintBtn').classList.toggle('on', !!S.hint[L.id]);
+  $('map').classList.add('hide'); $('ed').classList.remove('hide');
+  renderPanel(); renderLadder();
+  window.scrollTo(0, 0);
+  showTicket(true);
+}
+function toMap() { setMode('prog'); $('ed').classList.add('hide'); $('map').classList.remove('hide'); renderMap(); window.scrollTo(0, 0); }
+$('toMap').onclick = toMap;
+
+function save() { S.prog[L.id] = prog; persist(); }
+function edit(fn) { hist.push(LL.clone(prog)); if (hist.length > 50) hist.shift(); fn(); save(); renderLadder(); }
+$('undo').onclick = () => { if (mode !== 'prog') return toast('Flip the key to PROG to edit.'); if (!hist.length) return toast('Nothing to undo.'); prog = hist.pop(); save(); renderLadder(); };
+$('addR').onclick = () => {
+  if (mode !== 'prog') return toast('Flip the key to PROG to edit.');
+  if (prog.length >= LL.MAX_RUNGS) return toast('That is plenty of rungs.');
+  edit(() => prog.push(LL.blankRung()));
+};
+$('restart').onclick = () => {
+  if (mode !== 'prog') setMode('prog');
+  edit(() => { prog = LL.fromSpec(L.start); });
+  toast(L.start ? 'Back to the program as you found it.' : 'Fresh sheet.');
+};
+
+/* ---------- ticket ---------- */
+function ioDesc(x, dir) {
+  const k = { pb: 'push button', pbnc: 'push button, wired N.C.', sel: 'selector switch', ls: 'limit switch', eye: 'photo eye (ON when blocked)', lamp: 'pilot light', motor: 'motor starter', horn: 'horn', sol: 'solenoid valve' }[x.kind] || '';
+  return `${esc(x.label)} ${k}`;
+}
+function showTicket(first) {
+  const l = L, io = l.io;
+  let rows = '';
+  (io.in || []).forEach(x => rows += `<tr><td>${esc(x.tag)}</td><td>Input · ${ioDesc(x)}</td></tr>`);
+  (io.out || []).forEach(x => rows += `<tr><td>${esc(x.tag)}</td><td>Output · ${ioDesc(x)}</td></tr>`);
+  (io.bits || []).forEach(x => rows += `<tr><td>${esc(x)}</td><td>Internal bit</td></tr>`);
+  (io.timers || []).forEach(x => rows += `<tr><td>${esc(x)}</td><td>Timer (.DN .TT .EN)</td></tr>`);
+  (io.counters || []).forEach(x => rows += `<tr><td>${esc(x)}</td><td>Counter (.DN)</td></tr>`);
+  $('tkCard').innerHTML = `
+    <p class="k1">${woNum(idx)} · ${l.kind === 'debug' ? 'TROUBLESHOOT' : 'NEW PROGRAM'}</p>
+    <h2>${esc(l.title)}</h2>
+    <p class="from">From: ${esc(l.from)}</p>
+    <p>${esc(l.story)}</p>
+    <h3>What it needs to do</h3>
+    <ul>${l.goal.map(g => `<li>${esc(g)}</li>`).join('')}</ul>
+    ${l.learn && l.learn.length ? '<h3>On your tool belt</h3>' + l.learn.map(x => `<div class="learn"><span class="s">${esc(x.sym)}</span><div><b>${esc(x.name)}</b><span>${esc(x.text)}</span></div></div>`).join('') : ''}
+    <h3>Tags</h3>
+    <table class="iot">${rows}</table>
+    ${S.hint[l.id] ? `<div class="hintbox"><b>Hint:</b> ${esc(l.hint)}</div>` : ''}
+    <p class="par">Tight code: ${l.par} instructions or fewer.</p>
+    <button class="btn go" id="tkGo">${first ? (l.kind === 'debug' ? 'Plug into the PLC' : 'Open the laptop') : 'Back to it'}</button>`;
+  $('ticket').classList.add('on');
+  $('tkGo').onclick = () => $('ticket').classList.remove('on');
+  $('tkGo').focus();
+}
+$('tkBtn').onclick = () => showTicket(false);
+$('hintBtn').onclick = () => {
+  if (!S.hint[L.id]) {
+    $('resCard').innerHTML = `<p class="k1">${woNum(idx)}</p><h2>Ask Dale?</h2><p>He'll tell you, but this order tops out at 2 stars once you've asked. (Any stars you already earned are kept.)</p>
+      <div class="two"><button class="btn alt" id="hNo">I got this</button><button class="btn" id="hYes">Show hint</button></div>`;
+    $('res').classList.add('on');
+    $('hNo').onclick = () => $('res').classList.remove('on');
+    $('hYes').onclick = () => { S.hint[L.id] = true; persist(); $('hintBtn').classList.add('on'); $('res').classList.remove('on'); showTicket(false); };
+  } else showTicket(false);
+};
+
+/* ---------- panel ---------- */
+const SVG = {
+  motor: '<svg viewBox="0 0 46 46"><circle class="mb" cx="23" cy="23" r="21" fill="#4a525b" stroke="#9aa1a8" stroke-width="3"/><g class="fan" fill="#dfe4e8"><path d="M23 23 L19 6 Q23 3 27 6Z"/><path d="M23 23 L40 19 Q43 23 40 27Z"/><path d="M23 23 L27 40 Q23 43 19 40Z"/><path d="M23 23 L6 27 Q3 23 6 19Z"/></g><circle cx="23" cy="23" r="4" fill="#20252b"/></svg>',
+  horn: '<svg viewBox="0 0 46 46"><path class="hb" d="M6 17h8l14-10v32L14 29H6z" fill="#4a525b" stroke="#9aa1a8" stroke-width="2.5" stroke-linejoin="round"/><g class="w" fill="none" stroke="#f2a900" stroke-width="3" stroke-linecap="round"><path d="M33 16q4 7 0 14"/><path d="M38 11q7 12 0 24"/></g></svg>',
+  sol: '<svg viewBox="0 0 46 46"><rect class="cyl" x="2" y="14" width="26" height="18" rx="3" fill="#4a525b" stroke="#9aa1a8" stroke-width="2.5"/><g class="rod"><rect x="27" y="20" width="12" height="6" fill="#c9ced4"/><rect x="38" y="15" width="5" height="16" rx="1" fill="#dfe4e8"/></g></svg>'
+};
+function renderPanel() {
+  const io = L.io;
+  let a = '<div class="prow">';
+  (io.in || []).forEach(x => {
+    let ctl = '';
+    if (x.kind === 'pb' || x.kind === 'pbnc') ctl = `<button class="pb" data-in="${esc(x.tag)}" style="--c:${COLORS[x.color] || '#222'}" aria-label="${esc(x.label)} button, hold to press"></button>`;
+    else if (x.kind === 'sel' || x.kind === 'ls') ctl = `<button class="sel" data-in="${esc(x.tag)}" data-tog="1" aria-label="${esc(x.label)} switch" aria-pressed="false"></button><div class="selt"><span class="o0">${esc(x.off || 'Off')}</span><span class="o1">${esc(x.on || 'On')}</span></div>`;
+    else if (x.kind === 'eye') ctl = `<button class="eye" data-in="${esc(x.tag)}" aria-label="${esc(x.label)}, hold to block the beam">HOLD</button>`;
+    a += `<div class="dev in">${ctl}<span class="plate">${esc(x.label)}</span>
+      <span class="tagn"><i class="inled" data-led="${esc(x.tag)}"></i>${brk(x.tag)}</span>
+      ${x.kind === 'pbnc' ? `<span class="nc">N.C.</span><button class="cut" data-cut="${esc(x.tag)}">✂ cut wire</button>` : ''}
+      ${x.note ? `<span class="tagn">${esc(x.note)}</span>` : ''}</div>`;
+  });
+  a += '</div><div class="prow">';
+  (io.out || []).forEach(x => {
+    const vis = x.kind === 'lamp' ? `<div class="lamp" style="--c:${COLORS[x.color] || '#f2a900'};--off:${OFF[x.color] || '#333'}"></div>` : `<div class="ico">${SVG[x.kind] || ''}</div>`;
+    a += `<div class="dev out ${x.kind}" data-out="${esc(x.tag)}">${vis}<span class="plate">${esc(x.label)}</span><span class="tagn">${brk(x.tag)}</span></div>`;
+  });
+  a += '</div><p class="note" id="pNote"></p>';
+  $('panel').innerHTML = a;
+  updatePanel();
+}
+function updatePanel() {
+  const p = $('panel');
+  p.querySelectorAll('[data-in]').forEach(b => {
+    b.disabled = !plc;
+    const v = plc ? !!plc.phys[b.dataset.in] : false;
+    b.classList.toggle(b.dataset.tog ? 'on' : 'down', v);
+    if (b.dataset.tog) {
+      b.setAttribute('aria-pressed', v);
+      const t = b.parentNode.querySelector('.selt');
+      if (t) { t.querySelector('.o0').className = 'o0' + (v ? '' : ' a'); t.querySelector('.o1').className = 'o1' + (v ? ' a' : ''); }
+    }
+  });
+  p.querySelectorAll('[data-led]').forEach(l => l.classList.toggle('on', !!(plc && plc.bits[l.dataset.led])));
+  p.querySelectorAll('[data-out]').forEach(o => o.classList.toggle('on', !!(plc && plc.bits[o.dataset.out])));
+  p.querySelectorAll('[data-cut]').forEach(c => { c.disabled = !plc; c.textContent = plc && plc.cut[c.dataset.cut] ? '🔧 fix wire' : '✂ cut wire'; });
+  const note = $('pNote'); if (note) note.textContent = plc ? 'Input lights show what the PLC sees.' : 'Flip the key to RUN to try your program on this panel.';
+}
+const press = (tag, v) => { if (!plc) return; plc.phys[tag] = v ? 1 : 0; updatePanel(); };
+$('panel').addEventListener('pointerdown', e => {
+  const b = e.target.closest('[data-in]'); if (!b || !plc || b.dataset.tog) return;
+  e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) {}
+  press(b.dataset.in, 1);
+});
+const up = e => { const b = e.target.closest('[data-in]'); if (b && !b.dataset.tog) press(b.dataset.in, 0); };
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => $('panel').addEventListener(ev, up));
+$('panel').addEventListener('click', e => {
+  const t = e.target.closest('[data-tog]');
+  if (t && plc) { plc.phys[t.dataset.in] = plc.phys[t.dataset.in] ? 0 : 1; updatePanel(); return; }
+  const c = e.target.closest('[data-cut]');
+  if (c && plc) { const g = c.dataset.cut; plc.cut[g] = plc.cut[g] ? 0 : 1; updatePanel(); }
+});
+$('panel').addEventListener('keydown', e => { const b = e.target.closest('[data-in]'); if (b && !b.dataset.tog && (e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); press(b.dataset.in, 1); } });
+$('panel').addEventListener('keyup', e => { const b = e.target.closest('[data-in]'); if (b && !b.dataset.tog && (e.key === ' ' || e.key === 'Enter')) press(b.dataset.in, 0); });
+$('panel').addEventListener('contextmenu', e => e.preventDefault());
+
+/* ---------- mode ---------- */
+function setMode(m) {
+  mode = m;
+  clearInterval(loop); loop = null;
+  if (m === 'run') {
+    plc = new LL.PLC(L.io);
+    let st = plc.scan(prog, 50);
+    loop = setInterval(() => { st = plc.scan(prog, 50); if (++tick % 2 === 0) { renderLadder(st); updatePanel(); } }, 50);
+    renderLadder(st);
+  } else { plc = null; if (L) renderLadder(); }
+  $('mProg').classList.toggle('on', m === 'prog'); $('mRun').classList.toggle('on', m === 'run');
+  $('mProg').setAttribute('aria-pressed', m === 'prog'); $('mRun').setAttribute('aria-pressed', m === 'run');
+  $('led').className = 'led ' + (m === 'run' ? 'r' : 'p'); $('ledT').textContent = m === 'run' ? 'RUNNING' : 'PROGRAM';
+  $('ed').classList.toggle('run', m === 'run');
+  if (L) updatePanel();
+}
+$('mProg').onclick = () => setMode('prog');
+$('mRun').onclick = () => setMode('run');
+document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'run') setMode('prog'); });
+
+/* ---------- ladder render ---------- */
+function symHTML(ins, on, live) {
+  if (!ins) return '';
+  const o = ins.op;
+  if (o === 'XIC' || o === 'XIO') return `<span class="tg">${brk(ins.tag)}</span><span class="sym"><span class="k ${o === 'XIO' ? 'x' : ''}"></span></span>`;
+  if (o === 'WIRE') return '';
+  if (o === 'OTE' || o === 'OTL' || o === 'OTU') return `<span class="tg">${brk(ins.tag)}</span><span class="sym"><span class="co">${o === 'OTL' ? 'L' : o === 'OTU' ? 'U' : ''}</span></span>`;
+  if (o === 'RES') return `<span class="tg">${brk(ins.tag)}</span><span class="sym"><span class="co res">RES</span></span>`;
+  if (o === 'TON') {
+    const t = live && live.tm[ins.tag];
+    return `<span class="bx ${t && t.dn ? 'dn' : ''}"><b>TON</b><em>${esc(ins.tag)}</em><span>${((t ? t.acc : 0) / 1000).toFixed(1)}/${(+ins.pre).toFixed(1)}s</span></span>`;
+  }
+  if (o === 'CTU') {
+    const k = live && live.ct[ins.tag];
+    return `<span class="bx ${k && k.dn ? 'dn' : ''}"><b>CTU</b><em>${esc(ins.tag)}</em><span>${k ? k.acc : 0}/${ins.pre}</span></span>`;
+  }
+  return '';
+}
+function insOn(ins) {
+  if (!plc || !ins) return false;
+  if (ins.op === 'XIC' || ins.op === 'XIO') return plc.cond(ins);
+  if (ins.op === 'TON') { const t = plc.tm[ins.tag]; return !!(t && t.en); }
+  if (ins.op === 'CTU') { const k = plc.ct[ins.tag]; return !!(k && k.cu); }
+  if (ins.op === 'RES') return false;
+  return plc.get(ins.tag);
+}
+function renderLadder(states) {
+  const live = plc;
+  let h = '';
+  prog.forEach((r, i) => {
+    const st = states && states[i];
+    const segs = LL.segments(r);
+    const canBr = L.tools.includes('BRANCH');
+    h += `<div class="rung"><div class="rh"><span class="rn">Rung ${i}</span>
+      ${canBr && r.b.length < LL.MAX_BRANCH_ROWS ? `<button class="rb" data-a="br+" data-r="${i}">+ Branch</button>` : ''}
+      ${r.b.length ? `<button class="rb" data-a="br-" data-r="${i}">− Branch</button>` : ''}
+      ${i > 0 ? `<button class="rb" data-a="up" data-r="${i}" aria-label="Move rung ${i} up">↑</button>` : ''}
+      ${prog.length > 1 ? `<button class="rb" data-a="del" data-r="${i}" aria-label="Delete rung ${i}">✕</button>` : ''}
+      </div><div class="lad">`;
+    for (let row = 0; row <= r.b.length; row++) {
+      for (let c = 0; c <= COLS; c++) {
+        let ins = null, ln = false, pw = false, extra = '', click = true;
+        if (row === 0) {
+          ins = c < COLS ? r.m[c] : r.o; ln = true;
+          pw = !!(st && (c < COLS ? st.mainPass[c] : st.out));
+        } else if (c < COLS) {
+          ins = r.b[row - 1][c];
+          const sg = segs.find(s => s.ri === row - 1 && c >= s.s && c <= s.e);
+          if (sg) {
+            ln = true; pw = !!(st && st.brPass[row - 1][c]);
+            const ss = st && st.segs.find(s => s.ri === sg.ri && s.s === sg.s);
+            if (c === sg.s) extra += `<i class="v l ${st && st.n[sg.s] ? 'pw' : ''}" style="--up:${row}"></i>`;
+            if (c === sg.e) extra += `<i class="v r ${ss && ss.pass ? 'pw' : ''}" style="--up:${row}"></i>`;
+          }
+        } else click = false;
+        const body = ins ? symHTML(ins, false, live) : (click ? '<span class="add">+</span>' : '');
+        const lab = click ? `role="button" tabindex="${mode === 'prog' ? 0 : -1}" aria-label="Rung ${i}, ${row ? 'branch ' + row + ', ' : ''}${c === COLS ? 'output' : 'box ' + (c + 1)}: ${ins ? (ins.op + ' ' + (ins.tag || '')) : 'empty'}"` : '';
+        h += `<div class="cell ${ln ? 'ln' : ''} ${pw ? 'pw' : ''} ${insOn(ins) ? 'lit' : ''}" ${click ? `data-r="${i}" data-row="${row}" data-c="${c}"` : ''} ${lab}>${extra}${body}</div>`;
+      }
+    }
+    h += '</div></div>';
+  });
+  $('sheet').innerHTML = h;
+}
+$('sheet').addEventListener('click', e => {
+  const b = e.target.closest('.rb');
+  if (b) {
+    const i = +b.dataset.r, a = b.dataset.a;
+    if (a === 'br+') edit(() => prog[i].b.push(Array(COLS).fill(null)));
+    if (a === 'br-') edit(() => prog[i].b.pop());
+    if (a === 'up') edit(() => { const t = prog[i - 1]; prog[i - 1] = prog[i]; prog[i] = t; });
+    if (a === 'del') { edit(() => prog.splice(i, 1)); toast('Rung deleted. Undo brings it back.'); }
+    return;
+  }
+  const c = e.target.closest('.cell[data-c]'); if (!c) return;
+  if (mode !== 'prog') return toast('Flip the key to PROG to edit.');
+  openPick(+c.dataset.r, +c.dataset.row, +c.dataset.c);
+});
+$('sheet').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.cell[data-c]')) { e.preventDefault(); e.target.click(); } });
+
+/* ---------- picker ---------- */
+let pk = null;
+function cellGet(r, row, c) { const R = prog[r]; return row === 0 ? (c < COLS ? R.m[c] : R.o) : R.b[row - 1][c]; }
+function tagGroups(op) {
+  const io = L.io, g = [];
+  const ins = (io.in || []).map(x => [x.tag, x.label]), outs = (io.out || []).map(x => [x.tag, x.label]), bits = (io.bits || []).map(x => [x, 'internal bit']);
+  if (op === 'XIC' || op === 'XIO') {
+    if (ins.length) g.push(['Inputs', ins]);
+    if (outs.length) g.push(['Outputs', outs]);
+    if (bits.length) g.push(['Internal bits', bits]);
+    const tb = []; (io.timers || []).forEach(t => { tb.push([t + '.DN', 'done']); tb.push([t + '.TT', 'timing']); tb.push([t + '.EN', 'enabled']); });
+    if (tb.length) g.push(['Timer bits', tb]);
+    const cb = (io.counters || []).map(t => [t + '.DN', 'reached preset']);
+    if (cb.length) g.push(['Counter bits', cb]);
+  } else if (op === 'OTE' || op === 'OTL' || op === 'OTU') {
+    if (outs.length) g.push(['Outputs', outs]);
+    if (bits.length) g.push(['Internal bits', bits]);
+  } else if (op === 'TON') g.push(['Timers', (io.timers || []).map(t => [t, 'timer'])]);
+  else if (op === 'CTU') g.push(['Counters', (io.counters || []).map(t => [t, 'counter'])]);
+  else if (op === 'RES') g.push(['Timers & counters', (io.timers || []).map(t => [t, 'timer']).concat((io.counters || []).map(t => [t, 'counter']))]);
+  return g.filter(x => x[1].length);
+}
+function opsFor(row, c) {
+  const t = L.tools;
+  let list = row === 0 && c === COLS ? LL.OUT_OPS : LL.COND_OPS;
+  list = list.filter(o => t.includes(o) && (tagGroups(o).length));
+  if (row > 0) list = list.concat(['WIRE']);
+  return list;
+}
+function openPick(r, row, c) {
+  const cur = cellGet(r, row, c);
+  const ops = opsFor(row, c);
+  pk = { r, row, c, ops, op: cur ? cur.op : ops[0], tag: cur ? cur.tag : null, pre: cur && cur.pre != null ? cur.pre : null, had: !!cur };
+  drawPick();
+  $('pick').classList.add('on');
+}
+function opSym(o) {
+  if (o === 'XIC') return '<span class="k"></span>'; if (o === 'XIO') return '<span class="k x"></span>';
+  if (o === 'WIRE') return '<span style="display:block;width:34px;height:3px;background:var(--rail)"></span>';
+  if (o === 'OTE') return '<span class="co"></span>'; if (o === 'OTL') return '<span class="co">L</span>'; if (o === 'OTU') return '<span class="co">U</span>';
+  if (o === 'RES') return '<span class="co res">RES</span>';
+  return `<span style="font:700 12px 'Share Tech Mono',monospace;border:2px solid var(--rail);border-radius:4px;padding:2px 4px">${o}</span>`;
+}
+function drawPick() {
+  const p = pk, groups = p.op === 'WIRE' ? [] : tagGroups(p.op);
+  if (p.op !== 'WIRE' && p.tag && !groups.some(g => g[1].some(t => t[0] === p.tag))) p.tag = null;
+  const needPre = p.op === 'TON' || p.op === 'CTU';
+  if (needPre && p.pre == null) p.pre = p.op === 'TON' ? 1 : 1;
+  const where = `Rung ${p.r} · ${p.row ? 'Branch ' + p.row + ' · ' : ''}${p.c === COLS ? 'Output' : 'Box ' + (p.c + 1)}`;
+  const can = p.op === 'WIRE' || !!p.tag;
+  $('pkCard').innerHTML = `<p class="k1">${where}</p>
+    <div class="ops">${p.ops.map(o => `<button class="op ${o === p.op ? 'on' : ''}" data-op="${o}" aria-pressed="${o === p.op}"><span class="sym">${opSym(o)}</span><small>${o}</small></button>`).join('')}</div>
+    <p class="opd"><b>${esc(OPINFO[p.op][0])}.</b> ${esc(OPINFO[p.op][1])}</p>
+    ${groups.map(g => `<div class="tgrp">${esc(g[0])}</div><div class="tags">${g[1].map(t => `<button class="tagb ${t[0] === p.tag ? 'on' : ''}" data-tag="${esc(t[0])}">${esc(t[0])}<small>${esc(t[1])}</small></button>`).join('')}</div>`).join('')}
+    ${needPre ? `<div class="prerow"><span style="flex:1">${p.op === 'TON' ? 'Preset (seconds)' : 'Preset (count)'}</span><button data-pre="-" aria-label="Less">−</button><input id="preIn" inputmode="decimal" value="${p.pre}" aria-label="Preset"><button data-pre="+" aria-label="More">+</button></div>` : ''}
+    <div class="two" style="margin-top:10px"><button class="btn alt" id="pkClr" ${p.had ? '' : 'disabled'}>Clear box</button><button class="btn go" id="pkOk" ${can ? '' : 'disabled'}>Place</button></div>
+    <button class="btn alt" id="pkX" style="background:none;color:var(--soft);box-shadow:none">Cancel</button>`;
+  const pi = $('preIn');
+  if (pi) pi.onchange = () => { p.pre = clampPre(parseFloat(pi.value)); pi.value = p.pre; };
+}
+function clampPre(v) {
+  if (pk.op === 'TON') return Math.min(60, Math.max(0.1, Math.round((isFinite(v) ? v : 1) * 10) / 10));
+  return Math.min(99, Math.max(1, Math.round(isFinite(v) ? v : 1)));
+}
+$('pkCard').addEventListener('click', e => {
+  const t = e.target;
+  const op = t.closest('[data-op]'); if (op) { pk.op = op.dataset.op; drawPick(); return; }
+  const tg = t.closest('[data-tag]'); if (tg) { pk.tag = tg.dataset.tag; drawPick(); return; }
+  const pr = t.closest('[data-pre]');
+  if (pr) { const st = pk.op === 'TON' ? 0.5 : 1; pk.pre = clampPre((+pk.pre) + (pr.dataset.pre === '+' ? st : -st)); drawPick(); return; }
+  if (t.id === 'pkX') { closePick(); return; }
+  if (t.id === 'pkClr') { const p = pk; edit(() => setCell(p, null)); closePick(); return; }
+  if (t.id === 'pkOk') {
+    const pi = $('preIn'); if (pi) pk.pre = clampPre(parseFloat(pi.value));
+    const p = pk, ins = p.op === 'WIRE' ? { op: 'WIRE' } : { op: p.op, tag: p.tag };
+    if (p.op === 'TON' || p.op === 'CTU') ins.pre = p.pre;
+    edit(() => setCell(p, ins)); closePick();
+  }
+});
+$('pick').addEventListener('click', e => { if (e.target.id === 'pick') closePick(); });
+function setCell(p, ins) { const R = prog[p.r]; if (p.row === 0) { if (p.c < COLS) R.m[p.c] = ins; else R.o = ins; } else R.b[p.row - 1][p.c] = ins; }
+function closePick() { $('pick').classList.remove('on'); pk = null; }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closePick(); $('ticket').classList.remove('on'); } });
+
+/* ---------- commission ---------- */
+$('verify').onclick = () => {
+  const r = LL.runTests(L, prog, 10);
+  const n = LL.countIns(prog);
+  let h = '';
+  const list = '<ul class="chk">' + r.steps.map(s => `<li class="${s.ok ? 'ok' : 'no'}"><b>${s.ok ? '✓' : '✗'}</b><span>${esc(s.msg)}${s.got ? `<span class="got">What happened: ${esc(s.got)}.</span>` : ''}</span></li>`).join('') + '</ul>';
+  if (!r.pass) {
+    h = `<p class="k1">${woNum(idx)} · COMMISSIONING</p><div style="text-align:center"><span class="stamp f">NOT YET</span></div>
+      <p>Dale ran the checklist. It got through ${r.steps.length - 1} of ${L.tests.filter(t => t[0] === 'expect' || t[0] === 'flash').length} checks.</p>${list}
+      <p class="why">Tip: flip the key to <b>RUN</b> and do what that check does on the panel. Watch which contacts light up green.</p>
+      <button class="btn" id="rBack">Back to the program</button>`;
+    $('resCard').innerHTML = h; $('res').classList.add('on');
+    $('rBack').onclick = () => $('res').classList.remove('on');
+    return;
+  }
+  const tight = n <= L.par, nohint = !S.hint[L.id];
+  const stars = 1 + (tight ? 1 : 0) + (nohint ? 1 : 0);
+  const prev = S.done[L.id] || 0;
+  S.done[L.id] = Math.max(prev, stars); persist();
+  const next = idx + 1 < LEVELS.length ? idx + 1 : -1;
+  h = `<p class="k1">${woNum(idx)} · COMMISSIONING</p><div style="text-align:center"><span class="stamp">PASSED</span></div>
+    <div class="stars" aria-label="${stars} of 3 stars">${'★'.repeat(stars)}<i>${'★'.repeat(3 - stars)}</i></div>
+    <div class="why">
+      <div>✓ Does what the ticket says (${r.steps.length} checks)</div>
+      <div>${tight ? '✓' : '✗'} Tight code: ${n} instruction${n === 1 ? '' : 's'}${tight ? '' : `, par is ${L.par}`}</div>
+      <div>${nohint ? '✓ No hint' : '✗ Used the hint'}</div>
+      ${prev > stars ? `<div>Your best on this order is still ${prev}★.</div>` : ''}
+    </div>
+    <p class="from" style="margin-top:8px">Dale:</p><p>"${esc(L.done)}"</p>
+    <div id="resBoard"></div>
+    ${next >= 0 ? `<button class="btn go" id="rNext">Next work order</button>` : `<p><b>That's the last work order for now.</b> Dale's writing more.</p>`}
+    <div class="two"><button class="btn alt" id="rStay">Stay here</button><button class="btn alt" id="rMap">All orders</button></div>`;
+  $('resCard').innerHTML = h; $('res').classList.add('on');
+  if (window.Arcade) Arcade.board($('resBoard'), GAME, score(), doneCount() + ' work orders', score().toLocaleString());
+  if (next >= 0) $('rNext').onclick = () => { $('res').classList.remove('on'); openLevel(next); };
+  $('rStay').onclick = () => $('res').classList.remove('on');
+  $('rMap').onclick = () => { $('res').classList.remove('on'); toMap(); };
+};
+
+renderMap();
+}
+</script>
+</body>
+</html>
