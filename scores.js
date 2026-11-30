@@ -25,6 +25,10 @@
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const getName = () => { try { return localStorage.getItem('arcadeName') || ''; } catch (e) { return ''; } };
   const setName = n => { try { localStorage.setItem('arcadeName', n); } catch (e) {} };
+  // Personal best per game + name, remembered on this device.
+  const bestKey = (g, n) => 'arcadeBest:' + g + ':' + String(n).toLowerCase();
+  const getBest = (g, n) => { try { return Number(localStorage.getItem(bestKey(g, n))) || 0; } catch (e) { return 0; } };
+  const setBest = (g, n, s) => { try { if (s > getBest(g, n)) localStorage.setItem(bestKey(g, n), String(s)); } catch (e) {} };
 
   async function call(params) {
     if (!URL) throw new Error('not set up');
@@ -52,7 +56,29 @@
     inp.value = getName();
     if (score <= 0) f.style.display = 'none';
     const show = top => { L.innerHTML = list(top, inp.value.trim()); };
-    call({ action: 'top', game }).then(r => show(r.top)).catch(() => {
+    const post = (n, auto) => {
+      setName(n);
+      btn.disabled = true; btn.textContent = auto ? 'New best! Posting…' : 'Posting…';
+      return call({ action: 'add', game, name: n, score, detail: detail || '' })
+        .then(r => {
+          if (!r.ok) throw new Error(r.error);
+          setBest(game, n, score);
+          btn.textContent = auto ? '⭐ New best — posted!' : 'Posted!';
+          show(r.top);
+        })
+        .catch(() => { btn.disabled = false; btn.textContent = 'Try again'; });
+    };
+    const saved = getName();
+    call({ action: 'top', game }).then(r => {
+      show(r.top);
+      // Returning player: auto-post when they beat their own best for this game.
+      if (saved && score > 0) {
+        const mine = (r.top || []).find(t => String(t.name).toLowerCase() === saved.toLowerCase());
+        const best = Math.max(getBest(game, saved), mine ? Number(mine.score) : 0);
+        if (mine) setBest(game, saved, Number(mine.score));
+        if (score > best) post(saved, true);
+      }
+    }).catch(() => {
       L.innerHTML = `<p class="ab-empty">${URL ? "Couldn't reach the leaderboard. Check your connection." : 'Leaderboard coming soon.'}</p>`;
       if (!URL) f.style.display = 'none';
     });
@@ -60,11 +86,7 @@
       e.preventDefault();
       const n = inp.value.trim();
       if (!n) { inp.focus(); return; }
-      setName(n);
-      btn.disabled = true; btn.textContent = 'Posting…';
-      call({ action: 'add', game, name: n, score, detail: detail || '' })
-        .then(r => { if (!r.ok) throw new Error(r.error); btn.textContent = 'Posted!'; show(r.top); })
-        .catch(() => { btn.disabled = false; btn.textContent = 'Try again'; });
+      post(n, false);
     });
   }
 
