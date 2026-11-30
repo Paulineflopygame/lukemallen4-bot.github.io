@@ -12,12 +12,18 @@
      kind    'build' (blank program) or 'debug' (start = broken program)
      title, from, story, goal[]   what the player reads on the ticket
      learn[] new instructions to teach: { sym, name, text }
-     io      in:  { tag, label, kind: pb | pbnc | sel | ls | eye, color }
+     io      in:  { tag, label, kind: pb | pbnc | sel | ls | eye | gauge, color }
                   pb = push button (N.O.), pbnc = push button wired N.C.,
                   sel = selector switch, ls = limit switch, eye = photo eye
+                  gauge = analog level the PLC reads as a number. It moves on
+                  its own: start, rate (per second), by: { Output_Tag: rate }
+                  while that output is on, min, max, unit
              out: { tag, label, kind: lamp | motor | horn | sol, color }
              bits / timers / counters: internal tag names
+             ints:  { tag, label, start } integer tags, shown as readouts
+             show:  { tag, label } extra readouts, e.g. 'Box_CTR.ACC'
      tools   instructions allowed: XIC XIO OTE OTL OTU TON CTU RES BRANCH
+             ONS GRT LES GEQ LEQ EQU NEQ MOV ADD SUB
      par     instruction count for the "tight code" star
      start   optional starting program (rungs, see RUNG FORMAT)
      hint    shown if the player asks (caps that level at 2 stars)
@@ -28,6 +34,7 @@
      { m: ['XIC Start_PB', 'XIO Stop_PB'],      main row, left to right
        b: [['XIC Motor']],                       branch rows (optional)
        o: 'OTE Motor' }                          output ('TON Tmr 3', 'CTU Ctr 5')
+     Data: 'GRT Tank_Level 80'  'ONS Bump_ONS'  'MOV 0 Total'  'ADD Total 1 Total'
      Use null to skip a box and 'WIRE' for a plain wire in a branch.
 
    TEST STEPS  (every test starts with all inputs released, PLC cleared)
@@ -38,6 +45,8 @@
      ['cut', tag]                 the wire to that input breaks
      ['expect', {tag: 0|1}, 'what should be happening, in plain words']
      ['flash', tag, ms, minMs, maxMs, 'message']  output must blink
+     ['expectN', {tag: number}, 'message']        a number must match exactly
+     ['between', tag, lo, hi, ms, 'message']      a number stays in range
    ===================================================================== */
 
 window.WEEKS = [
@@ -45,7 +54,8 @@ window.WEEKS = [
   { n: 2, name: 'Week 2 · Making It Remember' },
   { n: 3, name: 'Week 3 · Timers' },
   { n: 4, name: 'Week 4 · Counting' },
-  { n: 5, name: 'Week 5 · The Line' }
+  { n: 5, name: 'Week 5 · The Line' },
+  { n: 6, name: 'Week 6 · Numbers & One-Shots' }
 ];
 
 window.LEVELS = [
@@ -502,6 +512,166 @@ window.LEVELS = [
     ['tap', 'Box_Eye'], ['wait', 300], ['expect', { Conveyor_Motor: 0, Pusher_Sol: 1 }, 'The next 6th box should fire the pusher again.'],
     ['wait', 2200], ['expect', { Conveyor_Motor: 1, Pusher_Sol: 0 }, 'And back to running.'],
     ['set', 'Run_Sel', 0], ['wait', 300], ['expect', { Conveyor_Motor: 0 }, 'RUN off: conveyor off.']
+  ]
+},
+/* ------------------------------------------------------------ WEEK 6 */
+{
+  id: 'speed-presets', week: 6, kind: 'build',
+  title: 'Pick a Speed',
+  from: 'Dale, Maintenance Supervisor',
+  story: "The induction belt on the sorter runs off a VFD, and the drive takes its speed reference from an integer in the PLC called Speed_SP. Right now somebody has to plug in a laptop to change it. Operators want three buttons: SLOW puts it at 30 percent, MEDIUM at 60, FAST at 90. Welcome to numbers.",
+  goal: ['SLOW: Speed_SP = 30.', 'MEDIUM: Speed_SP = 60.', 'FAST: Speed_SP = 90.', 'The number stays put after you let go.'],
+  learn: [
+    { sym: '[MOV]', name: 'MOV · Move', text: 'While its rung is true, copies the Source into the Destination. Source can be a typed-in number or another tag. The destination keeps the value after the rung goes false.' },
+    { sym: '123', name: 'Integer tags', text: 'Not ON/OFF, a whole number. Speed setpoints, totals, recipe numbers. Watch them on the panel readout.' }
+  ],
+  io: {
+    in: [
+      { tag: 'Slow_PB', label: 'SLOW', kind: 'pb', color: 'blue' },
+      { tag: 'Med_PB', label: 'MEDIUM', kind: 'pb', color: 'blue' },
+      { tag: 'Fast_PB', label: 'FAST', kind: 'pb', color: 'blue' }
+    ],
+    out: [],
+    ints: [{ tag: 'Speed_SP', label: 'SPEED SP %', start: 0 }]
+  },
+  tools: ['XIC', 'XIO', 'OTE', 'MOV', 'BRANCH'], par: 6,
+  hint: 'Three rungs. Rung 0: XIC Slow_PB, MOV 30 into Speed_SP. Same for Med_PB with 60 and Fast_PB with 90.',
+  done: "Operators changed speed six times before lunch. That's their problem now, not mine.",
+  tests: [
+    ['wait', 200], ['expectN', { Speed_SP: 0 }, 'Nobody has picked a speed yet, so the setpoint should still be 0.'],
+    ['tap', 'Slow_PB'], ['wait', 300], ['expectN', { Speed_SP: 30 }, 'SLOW should set the speed to 30 and leave it there.'],
+    ['tap', 'Fast_PB'], ['wait', 300], ['expectN', { Speed_SP: 90 }, 'FAST should set the speed to 90.'],
+    ['tap', 'Med_PB'], ['wait', 300], ['expectN', { Speed_SP: 60 }, 'MEDIUM should set the speed to 60.'],
+    ['press', 'Fast_PB'], ['wait', 1000], ['release', 'Fast_PB'], ['wait', 300], ['expectN', { Speed_SP: 90 }, 'Holding FAST should still just give 90.']
+  ]
+},
+{
+  id: 'runaway-total', week: 6, kind: 'debug',
+  title: 'Runaway Total',
+  from: 'Dale, Maintenance Supervisor',
+  story: "Somebody added a case counter to the HMI over the weekend. According to the screen we shipped thirty-one thousand cases before 9 AM. We did not. One box goes past the eye and the number jumps by a dozen or more. Figure out what's going on and make it count one per box.",
+  goal: ['Each box past the eye adds exactly 1 to CASES.', 'A box sitting in front of the eye still counts once.', 'RESET puts CASES back to 0.'],
+  learn: [
+    { sym: '↻100/s', name: 'The scan never stops', text: 'The PLC solves every rung over and over, about 100 times a second here. An ADD on a true rung adds every single scan, not once per box.' },
+    { sym: '[ONS]', name: 'ONS · One Shot', text: 'Passes power for exactly ONE scan when the rung up to it turns true, then blocks until it goes false and true again. It needs its own spare bit to remember the last scan.' },
+    { sym: '[ADD]', name: 'ADD', text: 'Destination = Source A + Source B, every scan the rung is true.' }
+  ],
+  io: {
+    in: [
+      { tag: 'Box_Eye', label: 'PHOTO EYE', kind: 'eye' },
+      { tag: 'Reset_PB', label: 'RESET', kind: 'pb', color: 'blue' }
+    ],
+    out: [],
+    bits: ['Eye_ONS'],
+    ints: [{ tag: 'Case_Total', label: 'CASES', start: 0 }]
+  },
+  tools: ['XIC', 'XIO', 'OTE', 'ONS', 'ADD', 'MOV', 'BRANCH'], par: 5,
+  start: [
+    { m: ['XIC Box_Eye'], o: 'ADD Case_Total 1 Case_Total' },
+    { m: ['XIC Reset_PB'], o: 'MOV 0 Case_Total' }
+  ],
+  hint: 'Flip to RUN and hold the eye: the number keeps climbing. Put ONS Eye_ONS in the box right after XIC Box_Eye on Rung 0.',
+  done: "Screen says 412 cases. Shipping says 412 cases. First time those two have agreed since I've worked here.",
+  tests: [
+    ['wait', 200], ['expectN', { Case_Total: 0 }, 'No boxes yet, so CASES should be 0.'],
+    ['tap', 'Box_Eye', 3], ['wait', 200], ['expectN', { Case_Total: 3 }, 'Three boxes went past the eye. CASES should say 3.'],
+    ['press', 'Box_Eye'], ['wait', 2000], ['release', 'Box_Eye'], ['wait', 200], ['expectN', { Case_Total: 4 }, 'A box parked in front of the eye for 2 seconds is still one box: 4.'],
+    ['tap', 'Reset_PB'], ['wait', 200], ['expectN', { Case_Total: 0 }, 'RESET should set CASES back to 0.'],
+    ['tap', 'Box_Eye', 2], ['wait', 200], ['expectN', { Case_Total: 2 }, 'And counting picks right back up: 2.']
+  ]
+},
+{
+  id: 'tank-fill', week: 6, kind: 'build',
+  title: "Fill 'Er Up",
+  from: 'Dale, Maintenance Supervisor',
+  story: "The glue tank on the case sealer has a level transmitter, 0 to 100 percent, and the sealer pulls glue out of it all day. You get a fill pump. In AUTO, start the pump when the level drops below 30 and keep it running until the tank gets to 80. Then shut off and let it drain back down. Do NOT just turn it on below 30 and off above 30. The last guy did that and the pump starter chattered itself to death in a week.",
+  goal: ['AUTO on: pump starts when the level drops below 30.', 'Pump keeps running until the level reaches 80, then stops.', 'Level stays between about 30 and 80 forever.', 'AUTO off: pump off.'],
+  learn: [
+    { sym: '[GRT] [LES]', name: 'Comparators', text: 'GRT (greater than), LES (less than), GEQ (≥), LEQ (≤), EQU (=), NEQ (≠). They sit in a condition box and are true when the comparison is true, like LES Tank_Level 30.' },
+    { sym: '30↔80', name: 'Deadband', text: 'Start at one number, stop at a different one. Seal the pump in so it keeps running after the level climbs back over 30.' }
+  ],
+  io: {
+    in: [
+      { tag: 'Auto_Sel', label: 'AUTO', kind: 'sel', on: 'Auto', off: 'Off' },
+      { tag: 'Tank_Level', label: 'GLUE TANK', kind: 'gauge', unit: '%', start: 50, rate: -4, by: { Fill_Pump: 10 }, min: 0, max: 100 }
+    ],
+    out: [{ tag: 'Fill_Pump', label: 'FILL PUMP', kind: 'motor' }]
+  },
+  tools: ['XIC', 'XIO', 'OTE', 'OTL', 'OTU', 'GRT', 'LES', 'GEQ', 'LEQ', 'EQU', 'NEQ', 'BRANCH'], par: 5,
+  hint: 'One rung: XIC Auto_Sel, then LES Tank_Level 30 with a branch under it holding XIC Fill_Pump, then LES Tank_Level 80, then OTE Fill_Pump.',
+  done: "Pump's cycling about twice a minute and the glue line hasn't run dry once. Starter sounds a lot happier too.",
+  tests: [
+    ['set', 'Auto_Sel', 1], ['wait', 3000], ['expect', { Fill_Pump: 0 }, 'The tank starts around half full. No reason to run the pump yet.'],
+    ['wait', 3000], ['expect', { Fill_Pump: 1 }, 'The level dropped under 30. The pump should be filling.'],
+    ['wait', 4000], ['expect', { Fill_Pump: 1 }, 'Level is climbing through the 50s. The pump should keep running all the way to 80, not stop at 31.'],
+    ['wait', 5000], ['expect', { Fill_Pump: 0 }, 'The tank hit 80 a little while ago. The pump should be off and stay off until it drains back to 30.'],
+    ['between', 'Tank_Level', 26, 83, 40000, 'Over the next 40 seconds the level should stay between about 30 and 80.'],
+    ['set', 'Auto_Sel', 0], ['wait', 300], ['expect', { Fill_Pump: 0 }, 'AUTO off: the pump should be off.']
+  ]
+},
+{
+  id: 'almost-full', week: 6, kind: 'build',
+  title: 'Heads Up, Almost Full',
+  from: 'Dale, Maintenance Supervisor',
+  story: "Pack-out 2 again. They like the CASE FULL light, but now the cases hold 12 and the operator wants a warning so they can have the next empty case ready. Light the amber ALMOST light at 10 and 11 boxes. At 12, amber goes off and green FULL comes on. RESET clears it all.",
+  goal: ['Count boxes on the eye. Full at 12.', 'ALMOST light on at 10 and 11 only.', 'FULL light on at 12, and ALMOST is off.', 'RESET clears the count and both lights.'],
+  learn: [
+    { sym: '.ACC', name: 'Counter accumulator', text: "Box_CTR.ACC is the counter's current count as a number. Compare it with GEQ, LES and friends to do things before the counter is done." }
+  ],
+  io: {
+    in: [
+      { tag: 'Box_Eye', label: 'PHOTO EYE', kind: 'eye' },
+      { tag: 'Reset_PB', label: 'RESET', kind: 'pb', color: 'blue' }
+    ],
+    out: [
+      { tag: 'Almost_Light', label: 'ALMOST', kind: 'lamp', color: 'amber' },
+      { tag: 'Full_Light', label: 'FULL', kind: 'lamp', color: 'green' }
+    ],
+    counters: ['Box_CTR'],
+    show: [{ tag: 'Box_CTR.ACC', label: 'COUNT' }]
+  },
+  tools: ['XIC', 'XIO', 'OTE', 'CTU', 'RES', 'GRT', 'LES', 'GEQ', 'LEQ', 'EQU', 'NEQ', 'BRANCH'], par: 9,
+  hint: 'Rung 0: XIC Box_Eye, CTU Box_CTR 12. Rung 1: GEQ Box_CTR.ACC 10, XIO Box_CTR.DN, OTE Almost_Light. Rung 2: XIC Box_CTR.DN, OTE Full_Light. Rung 3: XIC Reset_PB, RES Box_CTR.',
+  done: "Operator says she's got the next case open before the light even goes green now. Line rate's up a couple cases an hour.",
+  tests: [
+    ['tap', 'Box_Eye', 9], ['wait', 200], ['expect', { Almost_Light: 0, Full_Light: 0 }, 'At 9 boxes, both lights should be off.'],
+    ['tap', 'Box_Eye'], ['wait', 200], ['expect', { Almost_Light: 1, Full_Light: 0 }, 'At 10 boxes, ALMOST should come on.'],
+    ['tap', 'Box_Eye'], ['wait', 200], ['expect', { Almost_Light: 1, Full_Light: 0 }, 'At 11 boxes, ALMOST should still be on.'],
+    ['tap', 'Box_Eye'], ['wait', 200], ['expect', { Almost_Light: 0, Full_Light: 1 }, 'At 12 boxes: FULL on, ALMOST off.'],
+    ['tap', 'Reset_PB'], ['wait', 200], ['expect', { Almost_Light: 0, Full_Light: 0 }, 'RESET should turn both lights off.'],
+    ['tap', 'Box_Eye', 10], ['wait', 200], ['expect', { Almost_Light: 1, Full_Light: 0 }, 'After a reset, 10 more boxes should bring ALMOST back on.']
+  ]
+},
+{
+  id: 'speed-bump', week: 6, kind: 'build',
+  title: 'Faster! No, Slower!',
+  from: 'Dale, Maintenance Supervisor',
+  story: "The sorter supervisor wants to tweak the induction speed himself instead of using the three presets. Give him FASTER and SLOWER buttons. Each push moves Speed_SP 10 percent. It starts at 50. Never above 100, never below 20, no matter how hard he leans on the button. He will lean on the button.",
+  goal: ['Each push of FASTER adds 10. Each push of SLOWER takes 10 off.', 'Holding a button only counts once.', 'Never above 100. Never below 20.'],
+  learn: [
+    { sym: '[SUB]', name: 'SUB · Subtract', text: 'Destination = Source A − Source B. Same deal as ADD: every scan the rung is true.' },
+    { sym: '★', name: 'Week 6 boss', text: 'One-shots so a push counts once, math to change the number, comparators to guard the limits.' }
+  ],
+  io: {
+    in: [
+      { tag: 'Faster_PB', label: 'FASTER', kind: 'pb', color: 'green' },
+      { tag: 'Slower_PB', label: 'SLOWER', kind: 'pb', color: 'yellow' }
+    ],
+    out: [],
+    bits: ['Up_ONS', 'Down_ONS'],
+    ints: [{ tag: 'Speed_SP', label: 'SPEED SP %', start: 50 }]
+  },
+  tools: ['XIC', 'XIO', 'OTE', 'ONS', 'GRT', 'LES', 'GEQ', 'LEQ', 'EQU', 'NEQ', 'MOV', 'ADD', 'SUB', 'BRANCH'], par: 8,
+  hint: 'Rung 0: XIC Faster_PB, ONS Up_ONS, LES Speed_SP 100, ADD Speed_SP + 10 into Speed_SP. Rung 1: XIC Slower_PB, ONS Down_ONS, GRT Speed_SP 20, SUB Speed_SP − 10 into Speed_SP.',
+  done: "He spent twenty minutes pushing buttons and couldn't break it. Then he asked who wrote it. I told him. Don't let it go to your head.",
+  tests: [
+    ['wait', 200], ['expectN', { Speed_SP: 50 }, 'The speed should start at 50.'],
+    ['tap', 'Faster_PB', 2], ['wait', 200], ['expectN', { Speed_SP: 70 }, 'Two pushes of FASTER: 70.'],
+    ['press', 'Faster_PB'], ['wait', 1500], ['release', 'Faster_PB'], ['wait', 200], ['expectN', { Speed_SP: 80 }, 'Holding FASTER for a second and a half is still one push: 80.'],
+    ['tap', 'Faster_PB', 4], ['wait', 200], ['expectN', { Speed_SP: 100 }, 'Four more pushes would be 120. It has to stop at 100.'],
+    ['tap', 'Slower_PB'], ['wait', 200], ['expectN', { Speed_SP: 90 }, 'One push of SLOWER: 90.'],
+    ['tap', 'Slower_PB', 9], ['wait', 200], ['expectN', { Speed_SP: 20 }, 'Nine more pushes of SLOWER would go to 0. It has to stop at 20.'],
+    ['tap', 'Faster_PB'], ['wait', 200], ['expectN', { Speed_SP: 30 }, 'And FASTER still works from the bottom: 30.']
   ]
 }
 ];

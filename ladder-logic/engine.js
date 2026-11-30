@@ -5,19 +5,29 @@
   const MAX_BRANCH_ROWS = 2;
   const MAX_RUNGS = 12;
 
-  const COND_OPS = ['XIC', 'XIO'];
-  const OUT_OPS = ['OTE', 'OTL', 'OTU', 'TON', 'CTU', 'RES'];
+  const CMP = { GRT: (a, b) => a > b, LES: (a, b) => a < b, GEQ: (a, b) => a >= b, LEQ: (a, b) => a <= b, EQU: (a, b) => a === b, NEQ: (a, b) => a !== b };
+  const CMP_SYM = { GRT: '>', LES: '<', GEQ: '≥', LEQ: '≤', EQU: '=', NEQ: '≠' };
+  const MATH = { MOV: 1, ADD: 1, SUB: 1 };
+  const COND_OPS = ['XIC', 'XIO', 'ONS', 'GRT', 'LES', 'GEQ', 'LEQ', 'EQU', 'NEQ'];
+  const OUT_OPS = ['OTE', 'OTL', 'OTU', 'TON', 'CTU', 'RES', 'MOV', 'ADD', 'SUB'];
+  // Which operand fields each data instruction has. 'n' = tag or number, 'd' = integer destination tag.
+  const FIELDS = { MOV: [['a', 'n', 'Source'], ['dest', 'd', 'Destination']], ADD: [['a', 'n', 'Source A'], ['b', 'n', 'Source B'], ['dest', 'd', 'Destination']], SUB: [['a', 'n', 'Source A'], ['b', 'n', 'Source B'], ['dest', 'd', 'Destination']] };
+  Object.keys(CMP).forEach(k => { FIELDS[k] = [['a', 'n', 'Source A'], ['b', 'n', 'Source B']]; });
 
   function blankRung() { return { m: Array(COLS).fill(null), b: [], o: null }; }
 
-  // 'XIC Start_PB' / 'TON Fan_Delay 3' / 'WIRE' -> instruction object
+  const operand = s => (s != null && s !== '' && isFinite(Number(s))) ? Number(s) : s;
+  // 'XIC Start_PB' / 'TON Fan_Delay 3' / 'GRT Tank_Level 80' / 'ADD Total 1 Total' / 'MOV 0 Total' / 'WIRE'
   function parseIns(s) {
     if (!s) return null;
     if (typeof s === 'object') return Object.assign({}, s);
     const p = String(s).trim().split(/\s+/);
     if (p[0] === 'WIRE') return { op: 'WIRE' };
+    if (CMP[p[0]]) return { op: p[0], a: operand(p[1]), b: operand(p[2]) };
+    if (p[0] === 'MOV') return { op: 'MOV', a: operand(p[1]), dest: p[2] };
+    if (p[0] === 'ADD' || p[0] === 'SUB') return { op: p[0], a: operand(p[1]), b: operand(p[2]), dest: p[3] };
     const ins = { op: p[0], tag: p[1] };
-    if (p[0] === 'TON' || p[0] === 'CTU') ins.pre = Number(p[2]) || (p[0] === 'TON' ? 1 : 1);
+    if (p[0] === 'TON' || p[0] === 'CTU') ins.pre = Number(p[2]) || 1;
     return ins;
   }
   function row(arr) { const r = Array(COLS).fill(null); (arr || []).forEach((s, i) => { if (i < COLS) r[i] = parseIns(s); }); return r; }
@@ -51,13 +61,20 @@
     return segs;
   }
 
+  const INT_MAX = 32767, INT_MIN = -32768;   // 16-bit INT, like a real HMI register
+  const wrap = v => { v = Math.trunc(v); if (v > INT_MAX) return INT_MAX; if (v < INT_MIN) return INT_MIN; return v; };
+
   class PLC {
     constructor(io) {
       this.io = io;
-      this.phys = {}; this.cut = {}; this.bits = {}; this.tm = {}; this.ct = {}; this.t = 0;
-      (io.in || []).forEach(i => { this.phys[i.tag] = 0; this.bits[i.tag] = false; });
+      this.phys = {}; this.cut = {}; this.bits = {}; this.tm = {}; this.ct = {}; this.ints = {}; this.ana = {}; this.t = 0;
+      (io.in || []).forEach(i => {
+        if (i.kind === 'gauge') { this.ana[i.tag] = i.start || 0; this.ints[i.tag] = Math.round(this.ana[i.tag]); }
+        else { this.phys[i.tag] = 0; this.bits[i.tag] = false; }
+      });
       (io.out || []).forEach(o => { this.bits[o.tag] = false; });
       (io.bits || []).forEach(b => { this.bits[b] = false; });
+      (io.ints || []).forEach(x => { this.ints[x.tag] = x.start || 0; });
       (io.timers || []).forEach(n => { this.tm[n] = { pre: 0, acc: 0, en: false, tt: false, dn: false }; });
       (io.counters || []).forEach(n => { this.ct[n] = { pre: 0, acc: 0, cu: false, dn: false }; });
     }
@@ -70,16 +87,49 @@
       }
       return !!this.bits[tag];
     }
-    readInputs() {
+    // Numeric value of an operand: a number, an integer tag, an analog input, or Counter.ACC / .PRE
+    val(x) {
+      if (typeof x === 'number') return x;
+      if (x == null) return 0;
+      if (x in this.ints) return this.ints[x];
+      const d = x.indexOf('.');
+      if (d > 0) {
+        const o = this.ct[x.slice(0, d)] || this.tm[x.slice(0, d)];
+        const m = x.slice(d + 1).toLowerCase();
+        if (o && (m === 'acc' || m === 'pre')) return o[m];
+      }
+      return 0;
+    }
+    readInputs(dt) {
       (this.io.in || []).forEach(i => {
+        if (i.kind === 'gauge') {
+          // simple process model: base rate plus whatever outputs are on, units per second
+          let r = i.rate || 0;
+          Object.keys(i.by || {}).forEach(o => { if (this.bits[o]) r += i.by[o]; });
+          const lo = i.min ?? 0, hi = i.max ?? 100;
+          this.ana[i.tag] = Math.min(hi, Math.max(lo, this.ana[i.tag] + r * dt / 1000));
+          this.ints[i.tag] = Math.round(this.ana[i.tag]);
+          return;
+        }
         const p = !!this.phys[i.tag];
         this.bits[i.tag] = this.cut[i.tag] ? false : (i.kind === 'pbnc' ? !p : p);
       });
     }
+    // Is this condition instruction true? (ONS is handled in step(), it depends on power flow.)
     cond(c) {
       if (!c || c.op === 'WIRE') return true;
+      if (CMP[c.op]) return CMP[c.op](this.val(c.a), this.val(c.b));
+      if (c.op === 'ONS') return !this.bits[c.tag];
       const v = this.get(c.tag);
       return c.op === 'XIO' ? !v : v;
+    }
+    step(c, pin) {
+      if (c && c.op === 'ONS') {
+        const was = !!this.bits[c.tag];
+        if (c.tag) this.bits[c.tag] = pin;
+        return pin && !was;
+      }
+      return pin && this.cond(c);
     }
     evalRung(r) {
       const n = Array(COLS + 1).fill(false); n[0] = true;
@@ -87,12 +137,12 @@
       const mainPass = [], brPass = r.b.map(() => Array(COLS).fill(false));
       for (let k = 1; k <= COLS; k++) {
         const c = k - 1;
-        mainPass[c] = n[c] && this.cond(r.m[c]);
+        mainPass[c] = this.step(r.m[c], n[c]);
         let v = mainPass[c];
         for (const sg of segs) {
           if (sg.e + 1 !== k) continue;
           let p = n[sg.s];
-          for (let j = sg.s; j <= sg.e; j++) { p = p && this.cond(r.b[sg.ri][j]); brPass[sg.ri][j] = p; }
+          for (let j = sg.s; j <= sg.e; j++) { p = this.step(r.b[sg.ri][j], p); brPass[sg.ri][j] = p; }
           sg.pass = p; v = v || p;
         }
         n[k] = v;
@@ -100,7 +150,14 @@
       return { n, mainPass, brPass, segs, out: n[COLS] };
     }
     exec(o, rin, dt) {
-      if (!o || !o.tag) return;
+      if (!o) return;
+      if (MATH[o.op]) {
+        if (!rin || !o.dest || !(o.dest in this.ints)) return;
+        const a = this.val(o.a), b = this.val(o.b);
+        this.ints[o.dest] = wrap(o.op === 'MOV' ? a : o.op === 'ADD' ? a + b : a - b);
+        return;
+      }
+      if (!o.tag) return;
       switch (o.op) {
         case 'OTE': this.bits[o.tag] = rin; break;
         case 'OTL': if (rin) this.bits[o.tag] = true; break;
@@ -129,20 +186,22 @@
     }
     // One scan: read inputs, solve every rung top to bottom. Returns per-rung state for display.
     scan(prog, dt) {
-      this.readInputs();
+      this.readInputs(dt);
       const st = prog.map(r => { const e = this.evalRung(r); this.exec(r.o, e.out, dt); return e; });
       this.t += dt;
       return st;
     }
   }
 
-  // Run the commissioning script. Returns { pass, steps: [{ok, msg}], fail }
+  // Run the commissioning script. Returns { pass, steps: [{ok, msg, got}] }
   function runTests(level, prog, scanMs) {
     const dt = scanMs || 10;
     const plc = new PLC(level.io);
     const run = ms => { for (let t = 0; t < ms; t += dt) plc.scan(prog, dt); };
     const log = [];
-    const name = tag => { const io = (level.io.out || []).concat(level.io.in || []).find(x => x.tag === tag); return io ? io.label : tag; };
+    const all = (level.io.out || []).concat(level.io.in || [], level.io.ints || []);
+    const name = tag => { const io = all.find(x => x.tag === tag); return io ? io.label : tag; };
+    const fail = (msg, got) => { log.push({ ok: false, msg, got }); return { pass: false, steps: log }; };
     run(dt);
     for (const s of level.tests) {
       const [k, a, b, c, d, e] = s;
@@ -154,12 +213,19 @@
       else if (k === 'tap') { for (let i = 0; i < (b || 1); i++) { plc.phys[a] = 1; run(150); plc.phys[a] = 0; run(150); } }
       else if (k === 'expect') {
         const bad = Object.keys(a).filter(t => plc.get(t) !== !!a[t]);
-        if (bad.length) {
-          const got = bad.map(t => name(t) + ' was ' + (plc.get(t) ? 'ON' : 'OFF')).join(', ');
-          log.push({ ok: false, msg: b, got });
-          return { pass: false, steps: log };
-        }
+        if (bad.length) return fail(b, bad.map(t => name(t) + ' was ' + (plc.get(t) ? 'ON' : 'OFF')).join(', '));
         log.push({ ok: true, msg: b });
+      } else if (k === 'expectN') {
+        // a = {tag: value} ; numbers on the panel must match exactly
+        const bad = Object.keys(a).filter(t => plc.val(t) !== a[t]);
+        if (bad.length) return fail(b, bad.map(t => name(t) + ' showed ' + plc.val(t).toLocaleString()).join(', '));
+        log.push({ ok: true, msg: b });
+      } else if (k === 'between') {
+        // a=tag b=lo c=hi d=ms e=msg : value must stay inside lo..hi the whole time
+        let lo = Infinity, hi = -Infinity;
+        for (let t = 0; t < d; t += dt) { plc.scan(prog, dt); const v = plc.val(a); lo = Math.min(lo, v); hi = Math.max(hi, v); }
+        if (lo < b || hi > c) return fail(e, name(a) + ' went ' + (lo < b ? 'down to ' + lo : 'up to ' + hi));
+        log.push({ ok: true, msg: e });
       } else if (k === 'flash') {
         // a=tag b=ms c=min d=max e=msg: record on/off runs, ignore the first (partial) one
         const runs = []; let cur = plc.get(a), len = 0;
@@ -172,12 +238,12 @@
           const badRun = full.find(r => r.len < c || r.len > d);
           if (badRun) got = name(a) + ' was ' + (badRun.v ? 'on' : 'off') + ' for ' + (badRun.len / 1000).toFixed(1) + ' s';
         }
-        if (got) { log.push({ ok: false, msg: e, got }); return { pass: false, steps: log }; }
+        if (got) return fail(e, got);
         log.push({ ok: true, msg: e });
       }
     }
     return { pass: true, steps: log };
   }
 
-  root.LL = { COLS, MAX_BRANCH_ROWS, MAX_RUNGS, COND_OPS, OUT_OPS, blankRung, parseIns, fromSpec, clone, countIns, segments, PLC, runTests };
+  root.LL = { COLS, MAX_BRANCH_ROWS, MAX_RUNGS, COND_OPS, OUT_OPS, CMP, CMP_SYM, MATH, FIELDS, blankRung, parseIns, fromSpec, clone, countIns, segments, PLC, runTests };
 })(typeof window !== 'undefined' ? window : globalThis);

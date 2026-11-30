@@ -135,6 +135,18 @@ button{font:inherit;color:inherit}
 .bx em{font-style:normal;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lit .bx{border-color:var(--run)}
 .bx.dn{background:var(--runbg)}
+.bx.cmp{left:2px;right:2px;font-size:9px;line-height:1.1}
+.bx.cmp b{font-size:10px}
+.lit .bx.cmp{background:var(--runbg)}
+.bx.math em{font-size:9.5px}
+.bx.m4{line-height:1.02}.bx.m4 b{font-size:10px}
+.bx.cmp em{font-size:8.5px;letter-spacing:-.2px}
+.ons{display:block;font:700 9px 'Share Tech Mono',monospace;border:2px solid var(--rail);border-radius:3px;padding:3px 3px;background:var(--sheet)}
+.lit .ons{border-color:var(--run);color:var(--run);background:var(--runbg)}
+.tank{width:46px;height:56px;border:4px solid #9aa1a8;border-radius:6px 6px 10px 10px;background:#20252b;position:relative;overflow:hidden}
+.tank i{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(#e7c35a,#c99a1e);transition:height .1s linear}
+.tank span{position:absolute;inset:0;display:grid;place-items:center;font:700 13px 'Share Tech Mono',monospace;color:#fff;text-shadow:0 1px 2px #000}
+.lcd{min-width:66px;height:40px;padding:0 8px;border-radius:6px;border:3px solid #5b636c;background:#0f1a12;color:#5dff8a;font:24px/34px 'Share Tech Mono',monospace;text-align:right;box-shadow:inset 0 2px 6px #000a;text-shadow:0 0 6px #5dff8a88}
 .add{position:absolute;top:24px;left:50%;transform:translateX(-50%);z-index:2;width:24px;height:24px;border-radius:6px;border:1.5px dashed light-dark(#9aa3ad,#56606b);color:light-dark(#9aa3ad,#56606b);font:700 16px/20px Nunito,sans-serif;text-align:center;background:var(--sheet)}
 .cell.ln>.add{border-style:solid;border-color:transparent;background:none;color:light-dark(#b6bdc5,#4a535d)}
 .run .add{display:none}
@@ -271,7 +283,14 @@ const OPINFO = {
   OTU: ['Output Unlatch', 'Rung true: tag OFF. Rung false: leaves it alone.'],
   TON: ['Timer On Delay', 'Times while the rung is true. .DN turns on at the preset. Resets when the rung goes false.'],
   CTU: ['Count Up', 'Adds 1 each time the rung goes false to true. .DN at the preset.'],
-  RES: ['Reset', 'Zeroes a timer or counter while the rung is true.']
+  RES: ['Reset', 'Zeroes a timer or counter while the rung is true.'],
+  ONS: ['One Shot', 'Passes power for ONE scan when the rung up to it turns true. Pick a spare bit for it to remember with.'],
+  GRT: ['Greater Than', 'True when A > B.'], LES: ['Less Than', 'True when A < B.'],
+  GEQ: ['Greater or Equal', 'True when A ≥ B.'], LEQ: ['Less or Equal', 'True when A ≤ B.'],
+  EQU: ['Equal', 'True when A = B.'], NEQ: ['Not Equal', 'True when A ≠ B.'],
+  MOV: ['Move', 'Copies Source into Destination every scan the rung is true.'],
+  ADD: ['Add', 'Destination = A + B, every scan the rung is true.'],
+  SUB: ['Subtract', 'Destination = A − B, every scan the rung is true.']
 };
 
 /* ---------- save ---------- */
@@ -356,6 +375,7 @@ $('restart').onclick = () => {
 
 /* ---------- ticket ---------- */
 function ioDesc(x, dir) {
+  if (x.kind === 'gauge') return `${esc(x.label)} level, ${x.min ?? 0} to ${x.max ?? 100}${esc(x.unit || '')} (a number)`;
   const k = { pb: 'push button', pbnc: 'push button, wired N.C.', sel: 'selector switch', ls: 'limit switch', eye: 'photo eye (ON when blocked)', lamp: 'pilot light', motor: 'motor starter', horn: 'horn', sol: 'solenoid valve' }[x.kind] || '';
   return `${esc(x.label)} ${k}`;
 }
@@ -366,7 +386,8 @@ function showTicket(first) {
   (io.out || []).forEach(x => rows += `<tr><td>${esc(x.tag)}</td><td>Output · ${ioDesc(x)}</td></tr>`);
   (io.bits || []).forEach(x => rows += `<tr><td>${esc(x)}</td><td>Internal bit</td></tr>`);
   (io.timers || []).forEach(x => rows += `<tr><td>${esc(x)}</td><td>Timer (.DN .TT .EN)</td></tr>`);
-  (io.counters || []).forEach(x => rows += `<tr><td>${esc(x)}</td><td>Counter (.DN)</td></tr>`);
+  (io.counters || []).forEach(x => rows += `<tr><td>${esc(x)}</td><td>Counter (.DN, .ACC count)</td></tr>`);
+  (io.ints || []).forEach(x => rows += `<tr><td>${esc(x.tag)}</td><td>Integer · shows on ${esc(x.label)}${x.start ? ', starts at ' + x.start : ''}</td></tr>`);
   $('tkCard').innerHTML = `
     <p class="k1">${woNum(idx)} · ${l.kind === 'debug' ? 'TROUBLESHOOT' : 'NEW PROGRAM'}</p>
     <h2>${esc(l.title)}</h2>
@@ -409,8 +430,9 @@ function renderPanel() {
     if (x.kind === 'pb' || x.kind === 'pbnc') ctl = `<button class="pb" data-in="${esc(x.tag)}" style="--c:${COLORS[x.color] || '#222'}" aria-label="${esc(x.label)} button, hold to press"></button>`;
     else if (x.kind === 'sel' || x.kind === 'ls') ctl = `<button class="sel" data-in="${esc(x.tag)}" data-tog="1" aria-label="${esc(x.label)} switch" aria-pressed="false"></button><div class="selt"><span class="o0">${esc(x.off || 'Off')}</span><span class="o1">${esc(x.on || 'On')}</span></div>`;
     else if (x.kind === 'eye') ctl = `<button class="eye" data-in="${esc(x.tag)}" aria-label="${esc(x.label)}, hold to block the beam">HOLD</button>`;
+    else if (x.kind === 'gauge') ctl = `<div class="tank" role="img" aria-label="${esc(x.label)} level"><i data-lvl="${esc(x.tag)}"></i><span data-num="${esc(x.tag)}"></span></div>`;
     a += `<div class="dev in">${ctl}<span class="plate">${esc(x.label)}</span>
-      <span class="tagn"><i class="inled" data-led="${esc(x.tag)}"></i>${brk(x.tag)}</span>
+      <span class="tagn">${x.kind === 'gauge' ? '' : `<i class="inled" data-led="${esc(x.tag)}"></i>`}${brk(x.tag)}</span>
       ${x.kind === 'pbnc' ? `<span class="nc">N.C.</span><button class="cut" data-cut="${esc(x.tag)}">✂ cut wire</button>` : ''}
       ${x.note ? `<span class="tagn">${esc(x.note)}</span>` : ''}</div>`;
   });
@@ -418,6 +440,9 @@ function renderPanel() {
   (io.out || []).forEach(x => {
     const vis = x.kind === 'lamp' ? `<div class="lamp" style="--c:${COLORS[x.color] || '#f2a900'};--off:${OFF[x.color] || '#333'}"></div>` : `<div class="ico">${SVG[x.kind] || ''}</div>`;
     a += `<div class="dev out ${x.kind}" data-out="${esc(x.tag)}">${vis}<span class="plate">${esc(x.label)}</span><span class="tagn">${brk(x.tag)}</span></div>`;
+  });
+  (io.ints || []).concat(io.show || []).forEach(x => {
+    a += `<div class="dev out"><div class="lcd" data-num="${esc(x.tag)}" aria-live="off"></div><span class="plate">${esc(x.label)}</span><span class="tagn">${brk(x.tag)}</span></div>`;
   });
   a += '</div><p class="note" id="pNote"></p>';
   $('panel').innerHTML = a;
@@ -437,6 +462,10 @@ function updatePanel() {
   });
   p.querySelectorAll('[data-led]').forEach(l => l.classList.toggle('on', !!(plc && plc.bits[l.dataset.led])));
   p.querySelectorAll('[data-out]').forEach(o => o.classList.toggle('on', !!(plc && plc.bits[o.dataset.out])));
+  const startVal = t => { const g = (L.io.in || []).concat(L.io.ints || []).find(x => x.tag === t); return g ? (g.start || 0) : 0; };
+  const num = t => plc ? plc.val(t) : startVal(t);
+  p.querySelectorAll('[data-num]').forEach(n => { const g = (L.io.in || []).find(x => x.tag === n.dataset.num); n.textContent = num(n.dataset.num) + (g && g.unit ? g.unit : ''); });
+  p.querySelectorAll('[data-lvl]').forEach(l => { const g = L.io.in.find(x => x.tag === l.dataset.lvl); const lo = g.min ?? 0, hi = g.max ?? 100; l.style.height = Math.max(0, Math.min(100, (num(l.dataset.lvl) - lo) / (hi - lo) * 100)) + '%'; });
   p.querySelectorAll('[data-cut]').forEach(c => { c.disabled = !plc; c.textContent = plc && plc.cut[c.dataset.cut] ? '🔧 fix wire' : '✂ cut wire'; });
   const note = $('pNote'); if (note) note.textContent = plc ? 'Input lights show what the PLC sees.' : 'Flip the key to RUN to try your program on this panel.';
 }
@@ -490,6 +519,15 @@ function symHTML(ins, on, live) {
     const t = live && live.tm[ins.tag];
     return `<span class="bx ${t && t.dn ? 'dn' : ''}"><b>TON</b><em>${esc(ins.tag)}</em><span>${((t ? t.acc : 0) / 1000).toFixed(1)}/${(+ins.pre).toFixed(1)}s</span></span>`;
   }
+  if (o === 'ONS') return `<span class="tg">${brk(ins.tag)}</span><span class="sym"><span class="ons">ONS</span></span>`;
+  if (LL.CMP[o]) {
+    const v = x => typeof x === 'number' ? x : (live ? live.val(x) : '');
+    return `<span class="bx cmp"><b>${o}</b><em>${esc(ins.a)}</em><span>${live && typeof ins.a !== 'number' ? v(ins.a) + ' ' : ''}${LL.CMP_SYM[o]} ${esc(ins.b)}</span></span>`;
+  }
+  if (LL.MATH[o]) {
+    const src = o === 'MOV' ? `<em>${esc(ins.a)}</em>` : `<em>${esc(ins.a)}</em><em>${o === 'ADD' ? '+' : '−'} ${esc(ins.b)}</em>`;
+    return `<span class="bx math ${o === 'MOV' ? '' : 'm4'}"><b>${o}</b>${src}<em>→${esc(ins.dest)}</em></span>`;
+  }
   if (o === 'CTU') {
     const k = live && live.ct[ins.tag];
     return `<span class="bx ${k && k.dn ? 'dn' : ''}"><b>CTU</b><em>${esc(ins.tag)}</em><span>${k ? k.acc : 0}/${ins.pre}</span></span>`;
@@ -498,7 +536,9 @@ function symHTML(ins, on, live) {
 }
 function insOn(ins) {
   if (!plc || !ins) return false;
-  if (ins.op === 'XIC' || ins.op === 'XIO') return plc.cond(ins);
+  if (ins.op === 'XIC' || ins.op === 'XIO' || LL.CMP[ins.op]) return plc.cond(ins);
+  if (ins.op === 'ONS') return !!plc.bits[ins.tag];
+  if (LL.MATH[ins.op]) return false;
   if (ins.op === 'TON') { const t = plc.tm[ins.tag]; return !!(t && t.en); }
   if (ins.op === 'CTU') { const k = plc.ct[ins.tag]; return !!(k && k.cu); }
   if (ins.op === 'RES') return false;
@@ -534,8 +574,8 @@ function renderLadder(states) {
           }
         } else click = false;
         const body = ins ? symHTML(ins, false, live) : (click ? '<span class="add">+</span>' : '');
-        const lab = click ? `role="button" tabindex="${mode === 'prog' ? 0 : -1}" aria-label="Rung ${i}, ${row ? 'branch ' + row + ', ' : ''}${c === COLS ? 'output' : 'box ' + (c + 1)}: ${ins ? (ins.op + ' ' + (ins.tag || '')) : 'empty'}"` : '';
-        h += `<div class="cell ${ln ? 'ln' : ''} ${pw ? 'pw' : ''} ${insOn(ins) ? 'lit' : ''}" ${click ? `data-r="${i}" data-row="${row}" data-c="${c}"` : ''} ${lab}>${extra}${body}</div>`;
+        const lab = click ? `role="button" tabindex="${mode === 'prog' ? 0 : -1}" aria-label="Rung ${i}, ${row ? 'branch ' + row + ', ' : ''}${c === COLS ? 'output' : 'box ' + (c + 1)}: ${ins ? (ins.op + ' ' + (ins.tag || [ins.a, ins.b, ins.dest].filter(x => x != null).join(' '))) : 'empty'}"` : '';
+        h += `<div class="cell ${ln ? 'ln' : ''} ${pw ? 'pw' : ''} ${insOn(ins) || (row === 0 && c === COLS && ins && LL.MATH[ins.op] && st && st.out) ? 'lit' : ''}" ${click ? `data-r="${i}" data-row="${row}" data-c="${c}"` : ''} ${lab}>${extra}${body}</div>`;
       }
     }
     h += '</div></div>';
@@ -577,9 +617,20 @@ function tagGroups(op) {
     if (bits.length) g.push(['Internal bits', bits]);
   } else if (op === 'TON') g.push(['Timers', (io.timers || []).map(t => [t, 'timer'])]);
   else if (op === 'CTU') g.push(['Counters', (io.counters || []).map(t => [t, 'counter'])]);
+  else if (op === 'ONS') g.push(['Storage bit', (io.bits || []).map(x => [x, 'spare bit'])]);
+  else if (LL.FIELDS[op]) { const n = numSrc(), d = destTags(); if (n.length && (!LL.MATH[op] || d.length)) g.push(['Numbers', n]); }
   else if (op === 'RES') g.push(['Timers & counters', (io.timers || []).map(t => [t, 'timer']).concat((io.counters || []).map(t => [t, 'counter']))]);
   return g.filter(x => x[1].length);
 }
+function numSrc() {
+  const io = L.io, n = [];
+  (io.ints || []).forEach(x => n.push([x.tag, 'integer']));
+  (io.in || []).filter(x => x.kind === 'gauge').forEach(x => n.push([x.tag, 'analog in']));
+  (io.counters || []).forEach(t => { n.push([t + '.ACC', 'count']); n.push([t + '.PRE', 'preset']); });
+  return n;
+}
+function destTags() { return (L.io.ints || []).map(x => [x.tag, 'integer']); }
+const clampInt = v => Math.max(-32768, Math.min(32767, Math.round(isFinite(v) ? v : 0)));
 function opsFor(row, c) {
   const t = L.tools;
   let list = row === 0 && c === COLS ? LL.OUT_OPS : LL.COND_OPS;
@@ -590,7 +641,8 @@ function opsFor(row, c) {
 function openPick(r, row, c) {
   const cur = cellGet(r, row, c);
   const ops = opsFor(row, c);
-  pk = { r, row, c, ops, op: cur ? cur.op : ops[0], tag: cur ? cur.tag : null, pre: cur && cur.pre != null ? cur.pre : null, had: !!cur };
+  pk = { r, row, c, ops, op: cur ? cur.op : ops[0], tag: cur ? cur.tag : null, pre: cur && cur.pre != null ? cur.pre : null, had: !!cur,
+    f: { a: cur ? cur.a : undefined, b: cur ? cur.b : undefined, dest: cur ? cur.dest : undefined } };
   drawPick();
   $('pick').classList.add('on');
 }
@@ -599,19 +651,39 @@ function opSym(o) {
   if (o === 'WIRE') return '<span style="display:block;width:34px;height:3px;background:var(--rail)"></span>';
   if (o === 'OTE') return '<span class="co"></span>'; if (o === 'OTL') return '<span class="co">L</span>'; if (o === 'OTU') return '<span class="co">U</span>';
   if (o === 'RES') return '<span class="co res">RES</span>';
+  if (o === 'ONS') return '<span class="ons">ONS</span>';
   return `<span style="font:700 12px 'Share Tech Mono',monospace;border:2px solid var(--rail);border-radius:4px;padding:2px 4px">${o}</span>`;
 }
+function fieldsHTML(p) {
+  const F = LL.FIELDS[p.op], f = p.f, n = numSrc(), d = destTags();
+  const isMath = !!LL.MATH[p.op];
+  const valid = (k, t) => t === 'd' ? d.some(x => x[0] === f[k]) : (typeof f[k] === 'number' || n.some(x => x[0] === f[k]));
+  F.forEach(([k, t]) => {
+    if (!valid(k, t)) f[k] = t === 'd' ? (d.length === 1 ? d[0][0] : undefined)
+      : (k === 'a' && p.op === 'MOV') ? 0 : (k === 'b' ? (isMath ? 1 : 0) : (n[0] && n[0][0]));
+  });
+  return F.map(([k, t, label]) => {
+    const list = t === 'd' ? d : n;
+    const isNum = typeof f[k] === 'number';
+    return `<div class="tgrp">${esc(label)}</div><div class="tags">${list.map(x => `<button class="tagb ${!isNum && x[0] === f[k] ? 'on' : ''}" data-fk="${k}" data-fv="${esc(x[0])}">${esc(x[0])}<small>${esc(x[1])}</small></button>`).join('')}
+      ${t === 'n' ? `<button class="tagb ${isNum ? 'on' : ''}" data-fk="${k}" data-fconst="1"># Number<small>type a value</small></button>` : ''}</div>
+      ${t === 'n' && isNum ? `<div class="prerow"><button data-fstep="${k}" data-d="-10" aria-label="Minus 10" style="font-size:14px">−10</button><button data-fstep="${k}" data-d="-1" aria-label="Minus 1">−</button><input id="f-${k}" inputmode="numeric" value="${f[k]}" aria-label="${esc(label)} number"><button data-fstep="${k}" data-d="1" aria-label="Plus 1">+</button><button data-fstep="${k}" data-d="10" aria-label="Plus 10" style="font-size:14px">+10</button></div>` : ''}`;
+  }).join('');
+}
+function readFields() { Object.keys(pk.f).forEach(k => { const el = $('f-' + k); if (el) pk.f[k] = clampInt(parseFloat(el.value)); }); }
 function drawPick() {
-  const p = pk, groups = p.op === 'WIRE' ? [] : tagGroups(p.op);
+  const p = pk, isData = !!LL.FIELDS[p.op], groups = p.op === 'WIRE' || isData ? [] : tagGroups(p.op);
   if (p.op !== 'WIRE' && p.tag && !groups.some(g => g[1].some(t => t[0] === p.tag))) p.tag = null;
   const needPre = p.op === 'TON' || p.op === 'CTU';
   if (needPre && p.pre == null) p.pre = p.op === 'TON' ? 1 : 1;
   const where = `Rung ${p.r} · ${p.row ? 'Branch ' + p.row + ' · ' : ''}${p.c === COLS ? 'Output' : 'Box ' + (p.c + 1)}`;
-  const can = p.op === 'WIRE' || !!p.tag;
+  const fh = isData ? fieldsHTML(p) : '';
+  const can = p.op === 'WIRE' || (isData ? LL.FIELDS[p.op].every(([k]) => p.f[k] !== undefined && p.f[k] !== null) : !!p.tag);
   $('pkCard').innerHTML = `<p class="k1">${where}</p>
     <div class="ops">${p.ops.map(o => `<button class="op ${o === p.op ? 'on' : ''}" data-op="${o}" aria-pressed="${o === p.op}"><span class="sym">${opSym(o)}</span><small>${o}</small></button>`).join('')}</div>
     <p class="opd"><b>${esc(OPINFO[p.op][0])}.</b> ${esc(OPINFO[p.op][1])}</p>
     ${groups.map(g => `<div class="tgrp">${esc(g[0])}</div><div class="tags">${g[1].map(t => `<button class="tagb ${t[0] === p.tag ? 'on' : ''}" data-tag="${esc(t[0])}">${esc(t[0])}<small>${esc(t[1])}</small></button>`).join('')}</div>`).join('')}
+    ${fh}
     ${needPre ? `<div class="prerow"><span style="flex:1">${p.op === 'TON' ? 'Preset (seconds)' : 'Preset (count)'}</span><button data-pre="-" aria-label="Less">−</button><input id="preIn" inputmode="decimal" value="${p.pre}" aria-label="Preset"><button data-pre="+" aria-label="More">+</button></div>` : ''}
     <div class="two" style="margin-top:10px"><button class="btn alt" id="pkClr" ${p.had ? '' : 'disabled'}>Clear box</button><button class="btn go" id="pkOk" ${can ? '' : 'disabled'}>Place</button></div>
     <button class="btn alt" id="pkX" style="background:none;color:var(--soft);box-shadow:none">Cancel</button>`;
@@ -624,15 +696,22 @@ function clampPre(v) {
 }
 $('pkCard').addEventListener('click', e => {
   const t = e.target;
-  const op = t.closest('[data-op]'); if (op) { pk.op = op.dataset.op; drawPick(); return; }
+  const op = t.closest('[data-op]'); if (op) { readFields(); pk.op = op.dataset.op; drawPick(); return; }
   const tg = t.closest('[data-tag]'); if (tg) { pk.tag = tg.dataset.tag; drawPick(); return; }
+  const fk = t.closest('[data-fk]');
+  if (fk) { readFields(); const k = fk.dataset.fk; pk.f[k] = fk.dataset.fconst ? (typeof pk.f[k] === 'number' ? pk.f[k] : 0) : fk.dataset.fv; drawPick(); return; }
+  const fs = t.closest('[data-fstep]');
+  if (fs) { readFields(); const k = fs.dataset.fstep; pk.f[k] = clampInt((+pk.f[k] || 0) + (+fs.dataset.d)); drawPick(); return; }
   const pr = t.closest('[data-pre]');
   if (pr) { const st = pk.op === 'TON' ? 0.5 : 1; pk.pre = clampPre((+pk.pre) + (pr.dataset.pre === '+' ? st : -st)); drawPick(); return; }
   if (t.id === 'pkX') { closePick(); return; }
   if (t.id === 'pkClr') { const p = pk; edit(() => setCell(p, null)); closePick(); return; }
   if (t.id === 'pkOk') {
     const pi = $('preIn'); if (pi) pk.pre = clampPre(parseFloat(pi.value));
-    const p = pk, ins = p.op === 'WIRE' ? { op: 'WIRE' } : { op: p.op, tag: p.tag };
+    readFields();
+    const p = pk;
+    let ins = p.op === 'WIRE' ? { op: 'WIRE' } : { op: p.op, tag: p.tag };
+    if (LL.FIELDS[p.op]) { ins = { op: p.op }; LL.FIELDS[p.op].forEach(([k]) => { ins[k] = p.f[k]; }); }
     if (p.op === 'TON' || p.op === 'CTU') ins.pre = p.pre;
     edit(() => setCell(p, ins)); closePick();
   }
