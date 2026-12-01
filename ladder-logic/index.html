@@ -37,11 +37,28 @@ button{font:inherit;color:inherit}
 .wk{font:700 15px 'Chakra Petch',sans-serif;text-transform:uppercase;color:var(--soft);margin:16px 2px 6px;letter-spacing:.5px}
 .wo{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);border:0;border-left:6px solid var(--run);border-radius:12px;padding:10px 12px;margin-bottom:6px;cursor:pointer;min-height:58px;position:relative}
 .wo.debug{border-left-color:var(--red)}
+/* pop-out (same idea as Peño Run's full screen) */
+.fsb{width:40px;padding:0;display:grid;place-items:center}
+.fsb svg{width:20px;height:20px}
+html:has(body.fs){overflow:hidden;overscroll-behavior:none}
+body.fs{overflow:hidden;overscroll-behavior:none}
+body.fs #ed{position:fixed;inset:0;z-index:5;max-width:none;margin:0;overflow:auto;-webkit-overflow-scrolling:touch;background:var(--bg);
+  padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+body.fs #ed .how,body.fs #restart{display:none!important}
+@media (min-width:700px){
+  body.fs #ed{display:grid;grid-template-columns:minmax(280px,38%) minmax(0,1fr);grid-template-areas:"top top" "panel key" "panel sheet" "panel acts";gap:0 12px;align-content:start;align-items:start}
+  body.fs #ed .top{grid-area:top}
+  body.fs #panel{grid-area:panel;position:sticky;top:0}
+  body.fs #ed .key{grid-area:key;margin-top:0}
+  body.fs #sheet{grid-area:sheet}
+  body.fs #ed .acts{grid-area:acts}
+}
 .wo.guided{border-left-color:var(--amber)}
 #gRing{position:fixed;z-index:25;pointer-events:none;border:4px solid var(--amber);border-radius:12px;box-shadow:0 0 0 4px #f2a90055,0 0 18px #f2a900;transition:all .15s;display:none;animation:gpulse 1.2s ease-in-out infinite}
 @keyframes gpulse{50%{box-shadow:0 0 0 8px #f2a90022,0 0 24px #f2a900}}
 #gBub{position:fixed;left:10px;right:10px;z-index:30;max-width:540px;margin:0 auto;background:#fff8e1;color:#1c2127;border:3px solid var(--amber);border-radius:14px;padding:10px 12px;box-shadow:0 8px 28px #0006;display:none;font-size:16px;line-height:1.4}
 #gBub.top{top:10px}#gBub.bot{bottom:10px}
+#gBub.side{width:44%;max-width:none;margin:0;font-size:15px}#gBub.sl{left:10px;right:auto}#gBub.sr{right:10px;left:auto}
 #gBub .gk{font:700 12px 'Chakra Petch',sans-serif;text-transform:uppercase;color:#8a6a00;display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}
 #gBub .gk button{border:0;background:none;font:700 12px 'Chakra Petch',sans-serif;color:#8a6a00;cursor:pointer;min-height:32px;padding:0 4px}
 #gBub .gbad{color:#b3261e;font-weight:800;margin-top:4px}
@@ -116,12 +133,12 @@ button{font:inherit;color:inherit}
 
 /* ---- ladder ---- */
 .sheet{background:var(--sheet);border-radius:12px;padding:8px 6px 10px;overflow-x:auto;background-image:linear-gradient(var(--grid) 1px,transparent 1px);background-size:100% 18px}
-.rung{min-width:350px;margin-bottom:6px}
+.rung{min-width:290px;margin-bottom:6px}
 .rh{display:flex;align-items:center;gap:4px;min-height:30px;padding:0 2px}
 .rn{font:12px 'Share Tech Mono',monospace;color:var(--soft);flex:1}
 .rb{font:700 12px 'Chakra Petch',sans-serif;border:1px solid light-dark(#c9ced4,#3a4149);background:var(--card);border-radius:8px;min-height:32px;min-width:32px;padding:0 8px;cursor:pointer}
 .run .rb{display:none}
-.lad{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) minmax(0,1.45fr);grid-auto-rows:56px;border-left:4px solid var(--rail);border-right:4px solid var(--rail)}
+.lad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.45fr);grid-auto-rows:56px;border-left:4px solid var(--rail);border-right:4px solid var(--rail)}
 .run .lad{border-left-color:var(--run)}
 .cell{position:relative;cursor:pointer;display:flex;flex-direction:column;align-items:center}
 .run .cell{cursor:default}
@@ -287,6 +304,7 @@ button{font:inherit;color:inherit}
   <div class="top">
     <button class="sm" id="toMap" aria-label="Back to work orders">← Orders</button>
     <div class="ttl"><small id="edNum"></small><span id="edT"></span></div>
+    <button class="sm fsb" id="bFS" aria-label="Pop out (full screen)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" id="fsIco"></svg></button>
     <button class="sm" id="tkBtn">Ticket</button>
     <button class="sm" id="hintBtn">Hint</button>
   </div>
@@ -414,6 +432,7 @@ function powerBlip() {
 function openLevel(i) {
   idx = i; L = LEVELS[i];
   prog = S.prog[L.id] ? LL.clone(S.prog[L.id]) : LL.fromSpec(L.start);
+  if (!LL.fitCols(prog)) setTimeout(() => toast('Rungs have 4 boxes now. Something at the far end of a rung was cleared, so check it.'), 600);
   hist = [];
   setMode('prog');
   $('edNum').textContent = woNum(i) + (L.kind === 'debug' ? ' · FIX' : '');
@@ -426,7 +445,30 @@ function openLevel(i) {
   window.scrollTo(0, 0);
   showTicket(true);
 }
-function toMap() { stopGuide(); setMode('prog'); $('ed').classList.add('hide'); $('map').classList.remove('hide'); renderMap(); window.scrollTo(0, 0); }
+/* ---------- pop-out (borrowed from Peño Run) ---------- */
+const docEl = document.documentElement, nativeFS = () => document.fullscreenElement || document.webkitFullscreenElement;
+const isFS = () => document.body.classList.contains('fs');
+function fsIcon() {
+  $('fsIco').innerHTML = isFS() ? '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>' : '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>';
+  $('bFS').setAttribute('aria-label', isFS() ? 'Exit pop-out' : 'Pop out (full screen)');
+}
+function enterFS() {
+  document.body.classList.add('fs');
+  const r = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+  if (r) { try { const p = r.call(docEl, { navigationUI: 'hide' }); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+  $('ed').scrollTop = 0; fsIcon();
+}
+function exitFS() {
+  document.body.classList.remove('fs');
+  if (nativeFS()) { const x = document.exitFullscreen || document.webkitExitFullscreen; try { const p = x.call(document); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+  fsIcon();
+}
+function onFSChange() { if (!nativeFS() && isFS()) document.body.classList.remove('fs'); fsIcon(); }
+document.addEventListener('fullscreenchange', onFSChange); document.addEventListener('webkitfullscreenchange', onFSChange);
+$('bFS').addEventListener('click', () => isFS() ? exitFS() : enterFS());
+fsIcon();
+
+function toMap() { if (isFS()) exitFS(); stopGuide(); setMode('prog'); $('ed').classList.add('hide'); $('map').classList.remove('hide'); renderMap(); window.scrollTo(0, 0); }
 $('toMap').onclick = toMap;
 
 function save() { S.prog[L.id] = prog; persist(); }
@@ -968,7 +1010,9 @@ function gTick() {
     Object.assign(ring.style, { display: 'block', left: (r.left - pad) + 'px', top: (r.top - pad) + 'px', width: (r.width + pad * 2) + 'px', height: (r.height + pad * 2) + 'px' });
     const mid = r.top + r.height / 2;
     const top = pk || mid > window.innerHeight * 0.5;
-    bub.className = top ? 'top' : 'bot';
+    // wide, short screen (phone sideways): put the bubble beside what it points at, not over it
+    if (window.innerWidth >= 700 && window.innerHeight < 560) bub.className = 'side ' + (r.left + r.width / 2 < window.innerWidth / 2 ? 'sr' : 'sl') + (pk ? ' top' : ' bot');
+    else bub.className = top ? 'top' : 'bot';
   } else { ring.style.display = 'none'; bub.className = pk ? 'top' : 'bot'; }
 }
 

@@ -92,8 +92,9 @@ window.WEEKS = [
        g.mode 'prog' / 'run'   g.out(tag) output on now   g.was(tag) has been on   g.passed */
 const C = (r, row, c) => `.cell[data-r="${r}"][data-row="${row}"][data-c="${c}"]`;
 const IN = t => `[data-in="${t}"]`;
+const OUT = 4;  // index of the output box on a rung (4 input boxes, then the output)
 const is = (g, r, row, c, op, tag) => { const x = g.cell(r, row, c); return !!x && x.op === op && x.tag === tag; };
-const where = (r, row, c) => c === 5 ? 'the output box (far right)' : (row ? 'the branch box' : 'that box');
+const where = (r, row, c) => c === OUT ? 'the output box (far right)' : (row ? 'the branch box' : 'that box');
 // The four steps it takes to put one instruction in one box.
 function put(r, row, c, op, tag, tapSay, opSay, tagSay) {
   const at = g => g.pick && g.pick.r === r && g.pick.row === row && g.pick.c === c;
@@ -135,7 +136,7 @@ window.LEVELS = [
     { say: 'Under the panel is the <b>program</b>. It\'s drawn like a ladder lying on its side: a rail on the left, a rail on the right, and a <b>rung</b> going across.', at: '.lad' },
     { say: 'Read a rung like a sentence, left to right: <b>IF</b> the button is pressed, <b>THEN</b> turn on the light.', at: '.lad' },
     { say: 'This <b>| |</b> is a <b>contact</b>. Think of it as a gate in a water pipe. It opens when its input (the button) is ON. The name above it says which input it watches.', at: C(0, 0, 0) },
-    { say: 'This <b>( )</b> at the end is a <b>coil</b>, the output. If "power" makes it all the way across the rung to here, the light turns on.', at: C(0, 0, 5) },
+    { say: 'This <b>( )</b> at the end is a <b>coil</b>, the output. If "power" makes it all the way across the rung to here, the light turns on.', at: C(0, 0, OUT) },
     ...RUN,
     { say: 'Now <b>press and hold</b> the green button. Watch the rung turn <span style="color:#1fa64a;font-weight:800">green</span> from left to right, then look at the light.', at: IN('Push_Button'), until: g => g.out('Light') },
     { say: 'See it? Green means power is flowing through. The gate opened, power reached the coil, and the light came on. Now <b>let go</b>.', at: IN('Push_Button'), until: g => g.was('Light') && !g.out('Light') },
@@ -171,7 +172,7 @@ window.LEVELS = [
       'Tap the <b>first box</b> on the rung. That\'s where the IF part goes.',
       null,
       'This menu is your toolbox. <b>| | XIC</b> is already picked. It means "is it ON?". Now tap <b>Light_Switch</b> so it watches the switch.'),
-    ...put(0, 0, 5, 'OTE', 'Porch_Light',
+    ...put(0, 0, OUT, 'OTE', 'Porch_Light',
       'Now the THEN part. Tap the box at the <b>far right end</b> of the rung.',
       null,
       '<b>( ) OTE</b> is picked. It turns an output on. Tap <b>Porch_Light</b>.'),
@@ -209,7 +210,7 @@ window.LEVELS = [
       'Tap the <b>first box</b>.',
       'This time tap <b>|/| XIO</b> in the top row. The slash means "NOT": it lets power through when the input is OFF.',
       'Now tap <b>Door_Closed</b>.'),
-    ...put(0, 0, 5, 'OTE', 'Fridge_Light',
+    ...put(0, 0, OUT, 'OTE', 'Fridge_Light',
       'Tap the <b>output box</b> at the far right.',
       null,
       'Tap <b>Fridge_Light</b>.'),
@@ -248,7 +249,7 @@ window.LEVELS = [
     { say: 'You want: <b>IF</b> the lid is on <b>AND</b> the button is pressed, <b>THEN</b> run the blender.', at: '.lad' },
     ...put(0, 0, 0, 'XIC', 'Lid_On', 'Tap the <b>first box</b>.', null, 'Tap <b>Lid_On</b>.'),
     ...put(0, 0, 1, 'XIC', 'Blend_PB', 'Now tap the <b>second box</b>, right next to it. Two gates in a row.', null, 'Tap <b>Blend_PB</b>.'),
-    ...put(0, 0, 5, 'OTE', 'Blender', 'Tap the <b>output box</b> at the far right.', null, 'Tap <b>Blender</b>.'),
+    ...put(0, 0, OUT, 'OTE', 'Blender', 'Tap the <b>output box</b> at the far right.', null, 'Tap <b>Blender</b>.'),
     ...RUN,
     { say: '<b>Hold BLEND</b> with the lid off. Nothing happens: the first gate is shut. Then let go.', at: IN('Blend_PB'), until: g => g.pressed('Blend_PB') },
     { say: 'Let go of BLEND, then tap the <b>LID</b> switch to put the lid on.', at: IN('Lid_On'), until: g => g.pressed('Lid_On') && !g.pressed('Blend_PB') },
@@ -289,7 +290,7 @@ window.LEVELS = [
     { say: 'A new row opened up under the rung. Power can go along the top <b>or</b> drop down and go along this row.', at: '.lad' },
     ...put(0, 1, 0, 'XIC', 'Back_PB', 'Tap the box right <b>under</b> Front_PB.', null, 'Tap <b>Back_PB</b>.'),
     { say: 'See the two little lines connecting the branch to the rung? That\'s the second pipe.', at: C(0, 1, 0) },
-    ...put(0, 0, 5, 'OTE', 'Doorbell', 'Tap the <b>output box</b> at the far right.', null, 'Tap <b>Doorbell</b>.'),
+    ...put(0, 0, OUT, 'OTE', 'Doorbell', 'Tap the <b>output box</b> at the far right.', null, 'Tap <b>Doorbell</b>.'),
     ...RUN,
     { say: 'Hold <b>FRONT DOOR</b>. Power takes the top path.', at: IN('Front_PB'), until: g => g.out('Doorbell') && g.pressed('Front_PB') },
     { say: 'Let go, then hold <b>BACK DOOR</b>. Power takes the bottom path.', at: IN('Back_PB'), until: g => g.out('Doorbell') && g.pressed('Back_PB') && !g.pressed('Front_PB') },
@@ -325,7 +326,7 @@ window.LEVELS = [
   guide: [
     { say: 'Start with the ON button, same as always.', at: '.lad' },
     ...put(0, 0, 0, 'XIC', 'Fan_On_PB', 'Tap the <b>first box</b>.', null, 'Tap <b>Fan_On_PB</b>.'),
-    ...put(0, 0, 5, 'OTE', 'Bath_Fan', 'Tap the <b>output box</b>.', null, 'Tap <b>Bath_Fan</b>.'),
+    ...put(0, 0, OUT, 'OTE', 'Bath_Fan', 'Tap the <b>output box</b>.', null, 'Tap <b>Bath_Fan</b>.'),
     ...RUN,
     { say: 'Press <b>FAN ON</b> and let go. Watch: the fan only runs while you hold it. That\'s the problem.', at: IN('Fan_On_PB'), until: g => g.was('Bath_Fan') && !g.out('Bath_Fan') },
     { say: 'Here\'s the trick. Flip back to <b>PROG</b> so we can change the program.', at: '#mProg', until: g => g.mode === 'prog' },

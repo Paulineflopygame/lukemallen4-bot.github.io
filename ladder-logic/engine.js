@@ -1,7 +1,7 @@
 /* Ladder Logic PLC engine: program format, scan, and the commissioning test runner.
    Shared by the game page and the offline level checker. */
 (function (root) {
-  const COLS = 5;              // condition boxes per row; the output box is extra
+  const COLS = 4;              // condition boxes per row; the output box is extra (was 5, see fitCols)
   const MAX_BRANCH_ROWS = 2;
   const MAX_RUNGS = 12;
 
@@ -43,6 +43,28 @@
     return spec.map(r => ({ m: row(r.m), b: (r.b || []).map(row), o: parseIns(r.o) }));
   }
   function clone(p) { return JSON.parse(JSON.stringify(p)); }
+
+  // Programs saved when rungs had 5 boxes: squeeze each rung down to COLS boxes by removing a
+  // column that is empty on every row (and doesn't join two branch pieces). Returns true if it all fit.
+  function fitCols(prog) {
+    let ok = true;
+    prog.forEach(r => {
+      const rows = [r.m].concat(r.b);
+      while (r.m.length > COLS) {
+        const last = r.m.length - 1;
+        let j = -1;
+        for (let c = last; c >= 0; c--) {
+          const empty = rows.every(rw => !rw[c]);
+          const joins = r.b.some(rw => c > 0 && c < last && rw[c - 1] && rw[c + 1]);
+          if (empty && !joins) { j = c; break; }
+        }
+        if (j < 0) { ok = false; rows.forEach(rw => rw.splice(COLS)); break; }
+        rows.forEach(rw => rw.splice(j, 1));
+      }
+      rows.forEach(rw => { while (rw.length < COLS) rw.push(null); });
+    });
+    return ok;
+  }
 
   function countIns(prog) {
     let n = 0;
@@ -365,5 +387,5 @@
     return { pass: true, steps: log };
   }
 
-  root.LL = { COLS, MAX_BRANCH_ROWS, MAX_RUNGS, COND_OPS, OUT_OPS, CMP, CMP_SYM, MATH, FIFO, DATA_OUT, FIELDS, Sorter, blankRung, parseIns, fromSpec, clone, countIns, segments, PLC, runTests };
+  root.LL = { COLS, MAX_BRANCH_ROWS, MAX_RUNGS, COND_OPS, OUT_OPS, CMP, CMP_SYM, MATH, FIFO, DATA_OUT, FIELDS, Sorter, fitCols, blankRung, parseIns, fromSpec, clone, countIns, segments, PLC, runTests };
 })(typeof window !== 'undefined' ? window : globalThis);
