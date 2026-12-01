@@ -41,6 +41,8 @@
      start   optional starting program (rungs, see RUNG FORMAT)
      hint    shown if the player asks (caps that level at 2 stars)
      done    what the boss says when it passes
+     open    true = always unlocked (lets experienced players skip ahead)
+     guide   step-by-step coaching for Intern Week (see GUIDE below)
      tests   the commissioning script (see TEST STEPS)
 
    RUNG FORMAT
@@ -71,6 +73,7 @@
    ===================================================================== */
 
 window.WEEKS = [
+  { n: 0, name: 'Intern Week · Start Here' },
   { n: 1, name: 'Week 1 · Push Buttons & Lights' },
   { n: 2, name: 'Week 2 · Making It Remember' },
   { n: 3, name: 'Week 3 · Timers' },
@@ -82,10 +85,271 @@ window.WEEKS = [
   { n: 9, name: 'Week 9 · The Sorter' }
 ];
 
+/* GUIDE STEPS (Intern Week)
+     { say: 'html', at: 'css selector to highlight', until: g => true when done, bad: g => 'warning' or null }
+     A step with no `until` shows a Next button. `g` gives:
+       g.cell(r,row,c) instruction in that box   g.pick open menu {r,row,c,op,tag} or null
+       g.mode 'prog' / 'run'   g.out(tag) output on now   g.was(tag) has been on   g.passed */
+const C = (r, row, c) => `.cell[data-r="${r}"][data-row="${row}"][data-c="${c}"]`;
+const IN = t => `[data-in="${t}"]`;
+const is = (g, r, row, c, op, tag) => { const x = g.cell(r, row, c); return !!x && x.op === op && x.tag === tag; };
+const where = (r, row, c) => c === 5 ? 'the output box (far right)' : (row ? 'the branch box' : 'that box');
+// The four steps it takes to put one instruction in one box.
+function put(r, row, c, op, tag, tapSay, opSay, tagSay) {
+  const at = g => g.pick && g.pick.r === r && g.pick.row === row && g.pick.c === c;
+  return [
+    { say: tapSay, at: C(r, row, c), until: g => at(g) || is(g, r, row, c, op, tag) },
+    opSay ? { say: opSay, at: `[data-op="${op}"]`, until: g => is(g, r, row, c, op, tag) || (at(g) && g.pick.op === op), back: 1 } : null,
+    { say: tagSay, at: `[data-tag="${tag}"]`, until: g => is(g, r, row, c, op, tag) || (at(g) && g.pick.op === op && g.pick.tag === tag), back: opSay ? 2 : 1,
+      bad: g => at(g) && g.pick.op !== op ? `First tap <b>${op}</b> in the top row of the menu.` : null },
+    { say: 'Tap <b>PLACE</b>.', at: '#pkOk', until: g => is(g, r, row, c, op, tag), back: opSay ? 3 : 2,
+      bad: g => !g.pick && g.cell(r, row, c) && !is(g, r, row, c, op, tag) ? `Oops, that's not quite it. Tap ${where(r, row, c)} again and change it.` : null }
+  ].filter(Boolean);
+}
+const RUN = [{ say: 'Time to try it. Flip the key from <b>PROG</b> (program) to <b>RUN</b>.', at: '#mRun', until: g => g.mode === 'run' }];
+const COMMISSION = [{ say: 'Last step on every job: <b>COMMISSION</b>. The boss runs a checklist to make sure it does what the ticket asked. Tap it.', at: '#verify', until: g => g.passed }];
+
 window.LEVELS = [
+/* ------------------------------------------------------------ INTERN WEEK */
+{
+  id: 'int-meet', week: 0, kind: 'guided',
+  title: 'Meet the PLC',
+  from: 'Dale, Maintenance Supervisor',
+  story: "Welcome, intern! Every machine in this building, from the conveyors to the sorter, is run by a little computer called a PLC (Programmable Logic Controller). It watches buttons and sensors, and switches lights and motors on and off. Today you don't have to build anything. I already wrote a tiny program. Just follow the yellow bubbles and I'll show you how it works.",
+  goal: ['Push the button and the light comes on.', 'Let go and the light goes off.'],
+  learn: [
+    { sym: 'IN', name: 'Inputs', text: 'Things that tell the PLC what is happening: a button someone pushes, a switch, a sensor that sees a box.' },
+    { sym: 'OUT', name: 'Outputs', text: 'Things the PLC turns on and off: lights, motors, horns.' },
+    { sym: '🪜', name: 'Ladder logic', text: 'The program is drawn like a ladder. Each rung is one sentence: IF something, THEN do something.' }
+  ],
+  io: {
+    in: [{ tag: 'Push_Button', label: 'PUSH ME', kind: 'pb', color: 'green' }],
+    out: [{ tag: 'Light', label: 'LIGHT', kind: 'lamp', color: 'amber' }]
+  },
+  tools: ['XIC', 'OTE'], par: 2,
+  start: [{ m: ['XIC Push_Button'], o: 'OTE Light' }],
+  hint: 'Just follow the bubbles. The program is already done.',
+  done: "That's it. That's the whole idea. Every machine in this building is just thousands of little rungs like that one.",
+  guide: [
+    { say: 'This gray box is a <b>control panel</b>. The green button is an <b>input</b> (something a person does). The light is an <b>output</b> (something the machine does).', at: '#panel' },
+    { say: 'Under the panel is the <b>program</b>. It\'s drawn like a ladder lying on its side: a rail on the left, a rail on the right, and a <b>rung</b> going across.', at: '.lad' },
+    { say: 'Read a rung like a sentence, left to right: <b>IF</b> the button is pressed, <b>THEN</b> turn on the light.', at: '.lad' },
+    { say: 'This <b>| |</b> is a <b>contact</b>. Think of it as a gate in a water pipe. It opens when its input (the button) is ON. The name above it says which input it watches.', at: C(0, 0, 0) },
+    { say: 'This <b>( )</b> at the end is a <b>coil</b>, the output. If "power" makes it all the way across the rung to here, the light turns on.', at: C(0, 0, 5) },
+    ...RUN,
+    { say: 'Now <b>press and hold</b> the green button. Watch the rung turn <span style="color:#1fa64a;font-weight:800">green</span> from left to right, then look at the light.', at: IN('Push_Button'), until: g => g.out('Light') },
+    { say: 'See it? Green means power is flowing through. The gate opened, power reached the coil, and the light came on. Now <b>let go</b>.', at: IN('Push_Button'), until: g => g.was('Light') && !g.out('Light') },
+    { say: 'Button released, gate closed, power stops, light off. The PLC checks this rung over and over, about a hundred times a second.', at: '.lad' },
+    ...COMMISSION
+  ],
+  tests: [
+    ['wait', 200], ['expect', { Light: 0 }, 'Nobody is pushing the button, so the light should be off.'],
+    ['press', 'Push_Button'], ['wait', 200], ['expect', { Light: 1 }, 'Pushing the button turns the light on.'],
+    ['release', 'Push_Button'], ['wait', 200], ['expect', { Light: 0 }, 'Letting go turns it off.']
+  ]
+},
+{
+  id: 'int-first', week: 0, kind: 'guided',
+  title: 'Your First Rung',
+  from: 'Dale, Maintenance Supervisor',
+  story: "Now you write one. The porch light should come on when the light switch is ON, and go off when it's OFF. Just like the light switch in your house. The bubbles will walk you through it.",
+  goal: ['Light switch ON: porch light ON.', 'Light switch OFF: porch light OFF.'],
+  learn: [
+    { sym: '| |', name: 'XIC (the "is it ON?" contact)', text: 'Its real name is Examine If Closed. It lets power through when its input is ON.' },
+    { sym: '( )', name: 'OTE (the output coil)', text: 'Output Energize. Turns the output ON when power reaches it.' }
+  ],
+  io: {
+    in: [{ tag: 'Light_Switch', label: 'LIGHT SWITCH', kind: 'sel', on: 'On', off: 'Off' }],
+    out: [{ tag: 'Porch_Light', label: 'PORCH LIGHT', kind: 'lamp', color: 'amber' }]
+  },
+  tools: ['XIC', 'OTE'], par: 2,
+  hint: 'Follow the bubbles. Tap "Guide" to start them over.',
+  done: "You just wrote your first PLC program. Seriously. That's how every one of them starts.",
+  guide: [
+    { say: 'Empty ladder this time. You\'re going to build: <b>IF</b> the light switch is ON, <b>THEN</b> turn on the porch light.', at: '.lad' },
+    ...put(0, 0, 0, 'XIC', 'Light_Switch',
+      'Tap the <b>first box</b> on the rung. That\'s where the IF part goes.',
+      null,
+      'This menu is your toolbox. <b>| | XIC</b> is already picked. It means "is it ON?". Now tap <b>Light_Switch</b> so it watches the switch.'),
+    ...put(0, 0, 5, 'OTE', 'Porch_Light',
+      'Now the THEN part. Tap the box at the <b>far right end</b> of the rung.',
+      null,
+      '<b>( ) OTE</b> is picked. It turns an output on. Tap <b>Porch_Light</b>.'),
+    { say: 'That\'s a complete rung: switch ON → porch light ON.', at: '.lad' },
+    ...RUN,
+    { say: 'Tap the <b>light switch</b> on the panel to turn it ON.', at: IN('Light_Switch'), until: g => g.out('Porch_Light') },
+    { say: 'Porch light\'s on, and the rung is green all the way across. Tap the switch again to turn it OFF.', at: IN('Light_Switch'), until: g => g.was('Porch_Light') && !g.out('Porch_Light') },
+    ...COMMISSION
+  ],
+  tests: [
+    ['wait', 200], ['expect', { Porch_Light: 0 }, 'Switch is OFF, so the porch light should be off.'],
+    ['set', 'Light_Switch', 1], ['wait', 200], ['expect', { Porch_Light: 1 }, 'Switch ON: porch light ON.'],
+    ['set', 'Light_Switch', 0], ['wait', 200], ['expect', { Porch_Light: 0 }, 'Switch OFF: porch light OFF.']
+  ]
+},
+{
+  id: 'int-fridge', week: 0, kind: 'guided',
+  title: 'The Fridge Light',
+  from: 'Dale, Maintenance Supervisor',
+  story: "Your fridge light works backwards from a light switch. There's a little switch in the door frame that gets pushed in when the door is CLOSED. The light comes on when the door is NOT closed. For that you need the opposite contact.",
+  goal: ['Door closed (switch ON): light OFF.', 'Door open (switch OFF): light ON.'],
+  learn: [
+    { sym: '|/|', name: 'XIO (the "is it OFF?" contact)', text: 'Examine If Open. The opposite of XIC: lets power through when its input is OFF.' }
+  ],
+  io: {
+    in: [{ tag: 'Door_Closed', label: 'FRIDGE DOOR', kind: 'ls', on: 'Closed', off: 'Open' }],
+    out: [{ tag: 'Fridge_Light', label: 'FRIDGE LIGHT', kind: 'lamp', color: 'white' }]
+  },
+  tools: ['XIC', 'XIO', 'OTE'], par: 2,
+  hint: 'Follow the bubbles. Tap "Guide" to start them over.',
+  done: "Now you know both contacts. XIC asks 'is it on?', XIO asks 'is it off?'. Everything else is built out of those two.",
+  guide: [
+    { say: 'You want: <b>IF</b> the door is <b>NOT</b> closed, <b>THEN</b> fridge light ON.', at: '.lad' },
+    ...put(0, 0, 0, 'XIO', 'Door_Closed',
+      'Tap the <b>first box</b>.',
+      'This time tap <b>|/| XIO</b> in the top row. The slash means "NOT": it lets power through when the input is OFF.',
+      'Now tap <b>Door_Closed</b>.'),
+    ...put(0, 0, 5, 'OTE', 'Fridge_Light',
+      'Tap the <b>output box</b> at the far right.',
+      null,
+      'Tap <b>Fridge_Light</b>.'),
+    ...RUN,
+    { say: 'The door starts OPEN, so the light should already be on. See the <b>|/|</b> is green? The door switch is OFF, so "NOT closed" is true.', at: '.lad', until: g => g.out('Fridge_Light') },
+    { say: 'Tap the <b>FRIDGE DOOR</b> switch to close the door.', at: IN('Door_Closed'), until: g => g.was('Fridge_Light') && !g.out('Fridge_Light') },
+    { say: 'Door closed, light off. Just like home.', at: '#panel' },
+    ...COMMISSION
+  ],
+  tests: [
+    ['wait', 200], ['expect', { Fridge_Light: 1 }, 'The door starts open, so the light should be on.'],
+    ['set', 'Door_Closed', 1], ['wait', 200], ['expect', { Fridge_Light: 0 }, 'Door closed: light off.'],
+    ['set', 'Door_Closed', 0], ['wait', 200], ['expect', { Fridge_Light: 1 }, 'Door opened again: light on.']
+  ]
+},
+{
+  id: 'int-blender', week: 0, kind: 'guided',
+  title: 'Lid On, Then Blend',
+  from: 'Dale, Maintenance Supervisor',
+  story: "A blender only runs if the lid is on AND you're holding the button. Otherwise somebody's wearing a smoothie. Two contacts in a row on the same rung means BOTH have to be true.",
+  goal: ['Lid on AND button held: blender runs.', 'Either one missing: blender stays off.'],
+  learn: [
+    { sym: '| | | |', name: 'Two gates in a row = AND', text: 'Water has to get through the first gate AND the second gate. If either one is shut, nothing gets through.' }
+  ],
+  io: {
+    in: [
+      { tag: 'Lid_On', label: 'LID', kind: 'ls', on: 'On', off: 'Off' },
+      { tag: 'Blend_PB', label: 'BLEND', kind: 'pb', color: 'green' }
+    ],
+    out: [{ tag: 'Blender', label: 'BLENDER', kind: 'motor' }]
+  },
+  tools: ['XIC', 'XIO', 'OTE'], par: 3,
+  hint: 'Follow the bubbles. Tap "Guide" to start them over.',
+  done: "No smoothie on the ceiling. That 'both have to be true' trick is how every safety interlock in this building works.",
+  guide: [
+    { say: 'You want: <b>IF</b> the lid is on <b>AND</b> the button is pressed, <b>THEN</b> run the blender.', at: '.lad' },
+    ...put(0, 0, 0, 'XIC', 'Lid_On', 'Tap the <b>first box</b>.', null, 'Tap <b>Lid_On</b>.'),
+    ...put(0, 0, 1, 'XIC', 'Blend_PB', 'Now tap the <b>second box</b>, right next to it. Two gates in a row.', null, 'Tap <b>Blend_PB</b>.'),
+    ...put(0, 0, 5, 'OTE', 'Blender', 'Tap the <b>output box</b> at the far right.', null, 'Tap <b>Blender</b>.'),
+    ...RUN,
+    { say: '<b>Hold BLEND</b> with the lid off. Nothing happens: the first gate is shut. Then let go.', at: IN('Blend_PB'), until: g => g.pressed('Blend_PB') },
+    { say: 'Let go of BLEND, then tap the <b>LID</b> switch to put the lid on.', at: IN('Lid_On'), until: g => g.pressed('Lid_On') && !g.pressed('Blend_PB') },
+    { say: 'Now <b>hold BLEND</b>. Both gates open, the blender runs.', at: IN('Blend_PB'), until: g => g.out('Blender') },
+    ...COMMISSION
+  ],
+  tests: [
+    ['wait', 200], ['expect', { Blender: 0 }, 'Nothing happening: blender off.'],
+    ['press', 'Blend_PB'], ['wait', 200], ['expect', { Blender: 0 }, 'Button held but no lid: blender must stay off.'],
+    ['release', 'Blend_PB'], ['set', 'Lid_On', 1], ['wait', 200], ['expect', { Blender: 0 }, 'Lid on but nobody pressing the button: off.'],
+    ['press', 'Blend_PB'], ['wait', 200], ['expect', { Blender: 1 }, 'Lid on AND button held: blend!'],
+    ['release', 'Blend_PB'], ['wait', 200], ['expect', { Blender: 0 }, 'Let go: off.']
+  ]
+},
+{
+  id: 'int-doorbell', week: 0, kind: 'guided',
+  title: 'Front Door or Back Door',
+  from: 'Dale, Maintenance Supervisor',
+  story: "One doorbell, two buttons: one at the front door, one at the back. Either one should ring it. For OR you need a second path for power to take, side by side with the first one. That's called a branch.",
+  goal: ['FRONT DOOR rings the bell.', 'BACK DOOR rings the bell.', 'Neither pressed: quiet.'],
+  learn: [
+    { sym: '┬ ┴', name: 'Branch = OR', text: 'A second pipe next to the first one. Water gets through if EITHER pipe is open.' }
+  ],
+  io: {
+    in: [
+      { tag: 'Front_PB', label: 'FRONT DOOR', kind: 'pb', color: 'blue' },
+      { tag: 'Back_PB', label: 'BACK DOOR', kind: 'pb', color: 'blue' }
+    ],
+    out: [{ tag: 'Doorbell', label: 'DOORBELL', kind: 'horn' }]
+  },
+  tools: ['XIC', 'XIO', 'OTE', 'BRANCH'], par: 3,
+  hint: 'Follow the bubbles. Tap "Guide" to start them over.',
+  done: "Ding dong. Branches are how you give the PLC more than one way to say yes.",
+  guide: [
+    { say: 'You want: <b>IF</b> front <b>OR</b> back is pressed, <b>THEN</b> ring the doorbell.', at: '.lad' },
+    ...put(0, 0, 0, 'XIC', 'Front_PB', 'Tap the <b>first box</b>.', null, 'Tap <b>Front_PB</b>.'),
+    { say: 'Now make a second path. Tap <b>+ Branch</b> on the rung.', at: '.rb[data-a="br+"][data-r="0"]', until: g => g.branches(0) > 0 },
+    { say: 'A new row opened up under the rung. Power can go along the top <b>or</b> drop down and go along this row.', at: '.lad' },
+    ...put(0, 1, 0, 'XIC', 'Back_PB', 'Tap the box right <b>under</b> Front_PB.', null, 'Tap <b>Back_PB</b>.'),
+    { say: 'See the two little lines connecting the branch to the rung? That\'s the second pipe.', at: C(0, 1, 0) },
+    ...put(0, 0, 5, 'OTE', 'Doorbell', 'Tap the <b>output box</b> at the far right.', null, 'Tap <b>Doorbell</b>.'),
+    ...RUN,
+    { say: 'Hold <b>FRONT DOOR</b>. Power takes the top path.', at: IN('Front_PB'), until: g => g.out('Doorbell') && g.pressed('Front_PB') },
+    { say: 'Let go, then hold <b>BACK DOOR</b>. Power takes the bottom path.', at: IN('Back_PB'), until: g => g.out('Doorbell') && g.pressed('Back_PB') && !g.pressed('Front_PB') },
+    ...COMMISSION
+  ],
+  tests: [
+    ['wait', 200], ['expect', { Doorbell: 0 }, 'Nobody at the door: quiet.'],
+    ['press', 'Front_PB'], ['wait', 200], ['expect', { Doorbell: 1 }, 'FRONT DOOR rings the bell.'],
+    ['release', 'Front_PB'], ['wait', 200], ['expect', { Doorbell: 0 }, 'Let go: quiet.'],
+    ['press', 'Back_PB'], ['wait', 200], ['expect', { Doorbell: 1 }, 'BACK DOOR rings the bell too.'],
+    ['release', 'Back_PB'], ['wait', 200], ['expect', { Doorbell: 0 }, 'Let go: quiet.']
+  ]
+},
+{
+  id: 'int-fan', week: 0, kind: 'guided',
+  title: 'The Memory Trick',
+  from: 'Dale, Maintenance Supervisor',
+  story: "Last one, and it's the most important trick in ladder logic. A bathroom fan with an ON button and an OFF button. Push ON once, let go, and the fan KEEPS running. Push OFF and it stops. But a button is only ON while you're holding it... so how does the PLC remember? The fan remembers itself.",
+  goal: ['Push FAN ON and let go: the fan keeps running.', 'Push FAN OFF: the fan stops and stays stopped.'],
+  learn: [
+    { sym: '┤M├', name: 'An output can be a contact too', text: "You can put the fan's own name on a contact. Once the fan is on, that contact is on, so it holds the fan on by itself. This is called a seal-in." }
+  ],
+  io: {
+    in: [
+      { tag: 'Fan_On_PB', label: 'FAN ON', kind: 'pb', color: 'green' },
+      { tag: 'Fan_Off_PB', label: 'FAN OFF', kind: 'pb', color: 'red' }
+    ],
+    out: [{ tag: 'Bath_Fan', label: 'FAN', kind: 'motor' }]
+  },
+  tools: ['XIC', 'XIO', 'OTE', 'BRANCH'], par: 4,
+  hint: 'Follow the bubbles. Tap "Guide" to start them over.',
+  done: "That's a start/stop circuit. You'll find one on just about every motor in this building. Intern week's over. You're ready for real work orders. Week 1 starts on the list.",
+  guide: [
+    { say: 'Start with the ON button, same as always.', at: '.lad' },
+    ...put(0, 0, 0, 'XIC', 'Fan_On_PB', 'Tap the <b>first box</b>.', null, 'Tap <b>Fan_On_PB</b>.'),
+    ...put(0, 0, 5, 'OTE', 'Bath_Fan', 'Tap the <b>output box</b>.', null, 'Tap <b>Bath_Fan</b>.'),
+    ...RUN,
+    { say: 'Press <b>FAN ON</b> and let go. Watch: the fan only runs while you hold it. That\'s the problem.', at: IN('Fan_On_PB'), until: g => g.was('Bath_Fan') && !g.out('Bath_Fan') },
+    { say: 'Here\'s the trick. Flip back to <b>PROG</b> so we can change the program.', at: '#mProg', until: g => g.mode === 'prog' },
+    { say: 'Tap <b>+ Branch</b> to add a second path around the ON button.', at: '.rb[data-a="br+"][data-r="0"]', until: g => g.branches(0) > 0 },
+    ...put(0, 1, 0, 'XIC', 'Bath_Fan', 'Tap the box <b>under</b> Fan_On_PB.', null, 'Now tap <b>Bath_Fan</b>. Yes, the fan itself! "IF the ON button is pressed OR the fan is already running, keep the fan on."'),
+    ...put(0, 0, 1, 'XIO', 'Fan_Off_PB', 'Now the OFF button. Tap the <b>second box</b> on the top row, after where the branch joins back in.', '<b>|/| XIO</b>: "the OFF button is NOT pressed".', 'Tap <b>Fan_Off_PB</b>.'),
+    { say: 'Read it out loud: <b>IF</b> (ON pressed <b>OR</b> fan already running) <b>AND</b> OFF not pressed, <b>THEN</b> fan on.', at: '.lad' },
+    ...RUN,
+    { say: 'Press <b>FAN ON</b> and let go.', at: IN('Fan_On_PB'), until: g => g.out('Bath_Fan') && !g.pressed('Fan_On_PB') },
+    { say: 'It stays on! Look at the ladder: power is going through the bottom path now, through the fan\'s own contact. The fan is holding itself on. Now press <b>FAN OFF</b>.', at: IN('Fan_Off_PB'), until: g => !g.out('Bath_Fan') },
+    { say: 'OFF breaks the path, the fan stops, and the memory is gone. It stays off until someone presses ON again.', at: '.lad' },
+    ...COMMISSION
+  ],
+  tests: [
+    ['tap', 'Fan_On_PB'], ['wait', 500], ['expect', { Bath_Fan: 1 }, 'Push FAN ON and let go: the fan should keep running.'],
+    ['wait', 1000], ['expect', { Bath_Fan: 1 }, 'A second later it should still be running.'],
+    ['tap', 'Fan_Off_PB'], ['wait', 500], ['expect', { Bath_Fan: 0 }, 'FAN OFF stops it, and it stays stopped after you let go.'],
+    ['tap', 'Fan_On_PB'], ['wait', 300], ['expect', { Bath_Fan: 1 }, 'FAN ON starts it again.']
+  ]
+},
+
 /* ------------------------------------------------------------ WEEK 1 */
 {
-  id: 'lamp-test', week: 1, kind: 'build',
+  id: 'lamp-test', week: 1, kind: 'build', open: true,
   title: 'Lights On',
   from: 'Dale, Maintenance Supervisor',
   story: "Welcome aboard. Somebody wiped the PLC on Dock 4 over the weekend and now the lamp test button does nothing. The drivers lean on it to make sure the dock light works before they back in. Your first job's an easy one. Don't overthink it.",

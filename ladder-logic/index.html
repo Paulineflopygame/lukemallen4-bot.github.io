@@ -37,6 +37,15 @@ button{font:inherit;color:inherit}
 .wk{font:700 15px 'Chakra Petch',sans-serif;text-transform:uppercase;color:var(--soft);margin:16px 2px 6px;letter-spacing:.5px}
 .wo{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);border:0;border-left:6px solid var(--run);border-radius:12px;padding:10px 12px;margin-bottom:6px;cursor:pointer;min-height:58px;position:relative}
 .wo.debug{border-left-color:var(--red)}
+.wo.guided{border-left-color:var(--amber)}
+#gRing{position:fixed;z-index:25;pointer-events:none;border:4px solid var(--amber);border-radius:12px;box-shadow:0 0 0 4px #f2a90055,0 0 18px #f2a900;transition:all .15s;display:none;animation:gpulse 1.2s ease-in-out infinite}
+@keyframes gpulse{50%{box-shadow:0 0 0 8px #f2a90022,0 0 24px #f2a900}}
+#gBub{position:fixed;left:10px;right:10px;z-index:30;max-width:540px;margin:0 auto;background:#fff8e1;color:#1c2127;border:3px solid var(--amber);border-radius:14px;padding:10px 12px;box-shadow:0 8px 28px #0006;display:none;font-size:16px;line-height:1.4}
+#gBub.top{top:10px}#gBub.bot{bottom:10px}
+#gBub .gk{font:700 12px 'Chakra Petch',sans-serif;text-transform:uppercase;color:#8a6a00;display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}
+#gBub .gk button{border:0;background:none;font:700 12px 'Chakra Petch',sans-serif;color:#8a6a00;cursor:pointer;min-height:32px;padding:0 4px}
+#gBub .gbad{color:#b3261e;font-weight:800;margin-top:4px}
+#gBub .gnext{margin-top:8px;width:100%;min-height:44px}
 .wo.lock{opacity:.5;cursor:not-allowed;border-left-color:var(--soft)}
 .wo .num{font:13px 'Share Tech Mono',monospace;color:var(--soft);flex:none;width:52px}
 .wo .t{flex:1;font-weight:800;line-height:1.2}
@@ -265,6 +274,7 @@ button{font:inherit;color:inherit}
     <div><b id="sScore">0</b><span>Score</span></div>
   </div>
   <div class="intro">
+    <p><b>Never seen ladder logic before?</b> Start with <b>Intern Week</b>. Yellow bubbles walk you through every tap.</p>
     <p><b>You're the new controls tech.</b> Dale hands you a work order, you write the ladder logic, then you commission it. If it does what the ticket says, it passes.</p>
     <p style="margin:0">Three stars per order: <b>it works</b>, <b>tight code</b> (at or under the instruction count), and <b>no hint</b>.</p>
   </div>
@@ -344,8 +354,13 @@ const persist = () => { try { localStorage.setItem('ladderLogic', JSON.stringify
 const totalStars = () => LEVELS.reduce((a, l) => a + (S.done[l.id] || 0), 0);
 const score = () => totalStars() * 100;
 const doneCount = () => LEVELS.filter(l => S.done[l.id]).length;
-const unlocked = i => i === 0 || !!S.done[LEVELS[i - 1].id] || !!S.done[LEVELS[i].id];
-const woNum = i => 'WO-' + (101 + i);
+const unlocked = i => i === 0 || !!LEVELS[i].open || !!S.done[LEVELS[i - 1].id] || !!S.done[LEVELS[i].id];
+// Intern levels are INTERN 1-6; work orders are numbered WO-101 and up, skipping intern levels
+const woNum = i => {
+  const l = LEVELS[i];
+  if (l.week === 0) return 'INTERN ' + (LEVELS.slice(0, i).filter(x => x.week === 0).length + 1);
+  return 'WO-' + (101 + LEVELS.slice(0, i).filter(x => x.week !== 0).length);
+};
 
 let toastT;
 function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
@@ -365,10 +380,10 @@ function renderMap() {
       if (l.week !== w) return;
       const ok = unlocked(i), st = S.done[l.id] || 0;
       const isNew = seen.length && !seen.includes(l.id);
-      h += `<button class="wo ${l.kind === 'debug' ? 'debug' : ''} ${ok ? '' : 'lock'}" data-i="${i}" ${ok ? '' : 'aria-disabled="true"'}>
+      h += `<button class="wo ${l.kind === 'debug' ? 'debug' : l.kind === 'guided' ? 'guided' : ''} ${ok ? '' : 'lock'}" data-i="${i}" ${ok ? '' : 'aria-disabled="true"'}>
         ${isNew ? '<span class="new">New</span>' : ''}
         <span class="num">${woNum(i)}</span>
-        <span class="t"><small>${l.kind === 'debug' ? 'Troubleshoot' : 'New program'}</small>${esc(l.title)}</span>
+        <span class="t"><small>${l.kind === 'debug' ? 'Troubleshoot' : l.kind === 'guided' ? 'Guided' : 'New program'}</small>${esc(l.title)}</span>
         <span class="st" aria-label="${st} of 3 stars">${ok ? '★'.repeat(st) + '<i>' + '★'.repeat(3 - st) + '</i>' : '🔒'}</span></button>`;
     });
   });
@@ -403,13 +418,15 @@ function openLevel(i) {
   setMode('prog');
   $('edNum').textContent = woNum(i) + (L.kind === 'debug' ? ' · FIX' : '');
   $('edT').textContent = L.title;
-  $('hintBtn').classList.toggle('on', !!S.hint[L.id]);
+  stopGuide();
+  $('hintBtn').textContent = L.guide ? 'Guide' : 'Hint';
+  $('hintBtn').classList.toggle('on', !L.guide && !!S.hint[L.id]);
   $('map').classList.add('hide'); $('ed').classList.remove('hide');
   renderPanel(); renderLadder();
   window.scrollTo(0, 0);
   showTicket(true);
 }
-function toMap() { setMode('prog'); $('ed').classList.add('hide'); $('map').classList.remove('hide'); renderMap(); window.scrollTo(0, 0); }
+function toMap() { stopGuide(); setMode('prog'); $('ed').classList.add('hide'); $('map').classList.remove('hide'); renderMap(); window.scrollTo(0, 0); }
 $('toMap').onclick = toMap;
 
 function save() { S.prog[L.id] = prog; persist(); }
@@ -457,14 +474,15 @@ function showTicket(first) {
     <h3>Tags</h3>
     <table class="iot">${rows}</table>
     ${S.hint[l.id] ? `<div class="hintbox"><b>Hint:</b> ${esc(l.hint)}</div>` : ''}
-    <p class="par">Tight code: ${l.par} instructions or fewer.</p>
-    <button class="btn go" id="tkGo">${first ? (l.kind === 'debug' ? 'Plug into the PLC' : 'Open the laptop') : 'Back to it'}</button>`;
+    ${l.guide ? '' : `<p class="par">Tight code: ${l.par} instructions or fewer.</p>`}
+    <button class="btn go" id="tkGo">${first ? (l.guide ? "Let's go" : l.kind === 'debug' ? 'Plug into the PLC' : 'Open the laptop') : 'Back to it'}</button>`;
   $('ticket').classList.add('on');
-  $('tkGo').onclick = () => $('ticket').classList.remove('on');
+  $('tkGo').onclick = () => { $('ticket').classList.remove('on'); if (first && L.guide) startGuide(); };
   $('tkGo').focus();
 }
 $('tkBtn').onclick = () => showTicket(false);
 $('hintBtn').onclick = () => {
+  if (L.guide) { if (mode !== 'prog' && L.guide[0] && !G) setMode('prog'); startGuide(); return; }
   if (!S.hint[L.id]) {
     $('resCard').innerHTML = `<p class="k1">${woNum(idx)}</p><h2>Ask Dale?</h2><p>He'll tell you, but this order tops out at 2 stars once you've asked. (Any stars you already earned are kept.)</p>
       <div class="two"><button class="btn alt" id="hNo">I got this</button><button class="btn" id="hYes">Show hint</button></div>`;
@@ -869,6 +887,7 @@ $('verify').onclick = () => {
     $('rBack').onclick = () => $('res').classList.remove('on');
     return;
   }
+  if (G) { G.passed = true; stopGuide(); }
   const tight = n <= L.par, nohint = !S.hint[L.id];
   const stars = 1 + (tight ? 1 : 0) + (nohint ? 1 : 0);
   const prev = S.done[L.id] || 0;
@@ -892,6 +911,66 @@ $('verify').onclick = () => {
   $('rStay').onclick = () => $('res').classList.remove('on');
   $('rMap').onclick = () => { $('res').classList.remove('on'); toMap(); };
 };
+
+/* ---------- guide (Intern Week) ---------- */
+let G = null;
+const gApi = () => ({
+  cell: (r, row, c) => { const R = prog[r]; if (!R) return null; return row === 0 ? (c < COLS ? R.m[c] : R.o) : (R.b[row - 1] ? R.b[row - 1][c] : null); },
+  pick: pk ? { r: pk.r, row: pk.row, c: pk.c, op: pk.op, tag: pk.tag } : null,
+  mode, passed: !!(G && G.passed),
+  out: t => !!(plc && plc.bits[t]), pressed: t => !!(plc && plc.phys[t]),
+  was: t => !!(G && G.was.has(t)), branches: r => prog[r] ? prog[r].b.length : 0
+});
+function startGuide() {
+  stopGuide();
+  if (!L || !L.guide) return;
+  G = { i: 0, was: new Set(), shown: -1 };
+  if (!$('gBub')) { document.body.insertAdjacentHTML('beforeend', '<div id="gRing"></div><div id="gBub" role="status" aria-live="polite"></div>'); }
+  G.timer = setInterval(gTick, 150);
+  gTick();
+}
+window.LLGuide = () => (G && L.guide[G.i] ? { i: G.i, n: L.guide.length, at: L.guide[G.i].at || null, next: !L.guide[G.i].until } : null);
+function stopGuide() {
+  if (G) clearInterval(G.timer);
+  G = null;
+  if ($('gBub')) { $('gBub').style.display = 'none'; $('gRing').style.display = 'none'; }
+}
+function gTarget(st) { if (!st.at) return null; const els = [...document.querySelectorAll(st.at)].filter(e => e.offsetParent || e.getClientRects().length); return els[0] || null; }
+function gTick() {
+  if (!G) return;
+  if (plc) (L.io.out || []).forEach(o => { if (plc.bits[o.tag]) G.was.add(o.tag); });
+  const api = gApi();
+  let st = L.guide[G.i];
+  // auto-advance through steps that are already done
+  let guard = 0;
+  while (st && st.until && st.until(api) && guard++ < 50) { G.i++; st = L.guide[G.i]; }
+  // menu closed in the middle of picking: go back to "tap the box"
+  if (st && st.back && !api.pick && !(st.until && st.until(api)) && !(st.bad && st.bad(api))) { G.i -= st.back; st = L.guide[G.i]; }
+  if (!st) { stopGuide(); return; }
+  const bub = $('gBub'), ring = $('gRing');
+  const el = gTarget(st);
+  if (G.shown !== G.i) {
+    G.shown = G.i;
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+  const bad = st.bad ? st.bad(api) : null;
+  const key = G.i + '|' + (bad || '');
+  if (bub.dataset.k !== key) {
+    bub.dataset.k = key;
+    bub.innerHTML = `<div class="gk"><span>Step ${G.i + 1} of ${L.guide.length}</span><button id="gX" aria-label="Hide the guide">Hide ✕</button></div>
+      <div>${st.say}</div>${bad ? `<div class="gbad">${bad}</div>` : ''}${st.until ? '' : '<button class="btn gnext" id="gNext">Next</button>'}`;
+    $('gX').onclick = () => { stopGuide(); toast('Tap "Guide" at the top to bring the bubbles back.'); };
+    if ($('gNext')) $('gNext').onclick = () => { if (G) { G.i++; gTick(); } };
+  }
+  bub.style.display = 'block';
+  if (el) {
+    const r = el.getBoundingClientRect(), pad = 5;
+    Object.assign(ring.style, { display: 'block', left: (r.left - pad) + 'px', top: (r.top - pad) + 'px', width: (r.width + pad * 2) + 'px', height: (r.height + pad * 2) + 'px' });
+    const mid = r.top + r.height / 2;
+    const top = pk || mid > window.innerHeight * 0.5;
+    bub.className = top ? 'top' : 'bot';
+  } else { ring.style.display = 'none'; bub.className = pk ? 'top' : 'bot'; }
+}
 
 renderMap();
 }
