@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" role="img" aria-labelledby="name">
+  <title id="name">A green and golden steam train crossing Meadow Valley</title>
+  <defs>
+    <g id="tree"><path d="M0 0v12" fill="none" stroke="#76674e" stroke-width="4"/><path d="m0-47-10 18h5l-11 17h6l-9 13q19 5 38 0l-9-13h6L5-29h5z" fill="#69926e"/><path d="M0-46V2q10 2 19-1l-9-13h6L5-29h5z" fill="#4f7960"/></g>
+    <g id="wheel" stroke="#244d41"><circle r="20" fill="#d09c52" stroke-width="4"/><circle r="15" fill="#eac273" stroke-width="1.5"/><path d="M0-14v28m-14-14h28m-24-10 20 20m-20 0 20-20" fill="none" stroke-width="2.7"/><circle r="4" fill="#426653" stroke-width="2"/></g>
+  </defs>
+  <rect width="320" height="320" fill="#274f41"/>
+  <rect x="10" y="10" width="300" height="300" rx="14" fill="#f3d994" stroke="#e9be67" stroke-width="2"/>
+  <rect x="17" y="17" width="286" height="286" rx="10" fill="#b9d1bd"/>
+  <g fill="#f5e9bb"><circle cx="238" cy="72" r="28"/><path d="M24 64q2-9 11-7 3-10 14-9 10 0 13 8 11-2 14 8zM106 42q4-6 10-4 4-7 12-6 7 0 10 6 8 0 10 5z"/></g>
+  <path d="m17 140 42-49 14 10 35-41 56 70 42-35 45 38 34-36 18 21v58H17z" fill="#91aa95"/>
+  <path d="m87 85 21-25 23 30-17-8-7 5-6-10z" fill="#ede7cb"/>
+  <path d="M17 128q51-27 90 2 36 22 85-6 55-30 111 3v124H17z" fill="#92af76"/>
+  <path d="M17 160q61-32 119 2 53 24 98-5 37-25 69-22v127H17z" fill="#c6d499"/>
+  <g><use href="#tree" transform="translate(40 154) scale(.8)"/><use href="#tree" transform="translate(58 159) scale(.63)"/><use href="#tree" transform="translate(281 152) scale(.9)"/><use href="#tree" transform="translate(259 148) scale(.63)"/></g>
+  <path d="M17 243q111-38 168-11 64 26 118-2v73H17z" fill="#d1bc81"/>
+  <g stroke="#77694e" stroke-width="7" stroke-linecap="round"><path d="m19 271 9-16m15 17 10-18m15 16 11-18m13 16 11-17m14 15 11-16m14 14 11-17m15 15 11-17m16 15 10-17m16 14 11-16m16 14 10-16m16 15 10-17m16 15 9-15"/></g>
+  <g fill="none" stroke="#435c4b" stroke-width="4"><path d="M17 258 303 236M17 270l286-22"/></g>
+  <g transform="translate(-1 4) rotate(-4 160 185)" stroke="#264a3f" stroke-linejoin="round" stroke-linecap="round">
+    <g fill="#fcf0ce" stroke="#afaa8d" stroke-width="1.5"><path d="M198 110q-10-6-6-14 3-7 11-6 1-10 11-11 8-2 12 4 11-4 15 4 4 8-5 12-6 3-14 0-5 7-14 6z"/><path d="M237 73q-4-10 6-12 5-9 15-3 10-2 12 5 0 7-9 8-5 6-13 2z"/></g>
+    <path d="M48 204v-61h61v65z" fill="#52866a" stroke-width="4"/>
+    <path d="m41 139 71-2 4 9-75 3z" fill="#bc694a" stroke-width="4"/>
+    <path d="M56 155h36v28H56z" fill="#f5d992" stroke-width="3"/><path d="M75 155v28" fill="none" stroke-width="3"/>
+    <path d="M105 168h89q23 0 24 18v24H105z" fill="#d58c45" stroke-width="4"/>
+    <path d="M118 171v33m70-33v33" stroke="#f8d482" stroke-width="7"/>
+    <path d="M128 166v-12q10-12 19 0v12z" fill="#e3b862" stroke-width="3"/>
+    <path d="M182 168v-27h18v27zM178 140l-3-10h31l-4 10z" fill="#3f6250" stroke-width="3.5"/>
+    <path d="M44 205h174l18 11-7 8H42z" fill="#345f4a" stroke-width="4"/>
+    <path d="M212 198h14l16 27h-29z" fill="#bd714f" stroke-width="3"/>
+    <g><use href="#wheel" x="68" y="224"/><use href="#wheel" x="122" y="224"/><use href="#wheel" transform="translate(183 221) scale(.78)"/></g>
+    <path d="M68 226h54l61-6" fill="none" stroke="#294d40" stroke-width="6"/><path d="M68 224h54l61-6" fill="none" stroke="#d8c08b" stroke-width="2.5"/>
+  </g>
+  <g fill="none" stroke="#f0dab0" stroke-width="2"><rect x="22" y="22" width="276" height="276" rx="8" stroke-dasharray="3.3 5.3"/></g>
+</svg>

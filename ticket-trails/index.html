@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#193f36">
+  <title>Ticket Trails · Dad’s Arcade</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23193f36'/%3E%3Cpath fill='%23f7cd77' d='M7 10h5v9h3V8h9v12h3v3H5v-4h3zm10 1v5h5v-5z'/%3E%3Ccircle cx='10' cy='24' r='3' fill='%23f7cd77'/%3E%3Ccircle cx='22' cy='24' r='3' fill='%23f7cd77'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="railway.js"></script>
+  <script defer src="sound.js"></script>
+  <script defer src="game.js"></script>
+</head>
+<body>
+  <svg class="symbol-sheet" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4.5 12h14m-5.5-5.5 5.5 5.5-5.5 5.5"/></symbol>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="M19.5 12h-14m5.5 5.5L5.5 12l5.5-5.5"/></symbol>
+      <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.3 9.1a2.8 2.8 0 0 1 5.4 1c0 2.1-2.7 2.4-2.7 4"/><circle cx="12" cy="17" r="1" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-volume" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM15 9q3 3 0 6m3-9q6 6 0 12"/></symbol>
+      <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l5.5 6m0-6L16 15"/></symbol>
+      <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 6 5.5-2.5 7 3L21 4v14l-5.5 2.5-7-3L3 20zM8.5 4v13.5m7-11v13.5"/></symbol>
+      <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM15 6v2m0 3v2m0 3v2"/><path d="M6.5 12h5"/></symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 5 3.5 9.5 8 14M4 9.5h9a5.5 5.5 0 0 1 0 11h-2" transform="translate(0 -1)"/></symbol>
+      <symbol id="i-restart" viewBox="0 0 24 24"><path d="M4.5 5v5h5M4.8 10a7.5 7.5 0 1 1-.2 4.8"/></symbol>
+      <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 17c0-3.1-3.2-3.9-3.2-7.6a6.2 6.2 0 0 1 12.4 0C18.2 13.1 15 13.9 15 17zm1 3h4"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5M7.5 10.5h6m-3-3v6"/></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5M7.5 10.5h6"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24"><path d="M18.5 9.5c0 4.6-6.5 10.5-6.5 10.5s-6.5-5.9-6.5-10.5a6.5 6.5 0 1 1 13 0z"/><circle cx="12" cy="9.5" r="2"/></symbol>
+      <symbol id="stamp-acorn" viewBox="0 0 32 32"><path d="M8 15c0 7 2.6 10.2 8 13 5.2-3.3 8-7 8-13" fill="currentColor"/><path d="M6 14c0-4.1 4.4-7.6 10-7.6s10 3.5 10 7.6l-2 2H8z" fill="currentColor"/><path d="M16 7q0-4 4-5" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round"/><path d="M8 15q8-2 16 0M11 20l2 3" fill="none" stroke="var(--stamp-paper,#fff7df)" stroke-width="1.45" stroke-linecap="round"/></symbol>
+      <symbol id="stamp-pine" viewBox="0 0 32 32"><path d="m12 3-6 10h3l-5 7h3l-4 5h7v4h4v-4h8l-5-6h3l-5-7h3z" fill="currentColor"/><path d="m23 8-4 7h2l-3.5 5h2.5l-3 4H22v4h2.5v-4h5l-3.5-5h2l-4-5h2z" fill="currentColor" opacity=".8"/></symbol>
+      <symbol id="stamp-boat" viewBox="0 0 32 32"><path d="M15 3v18H4zM18 7l9 13h-9zM3 22h26l-5 5H8z" fill="currentColor"/><path d="M3 29q3 1.5 6 0t6 0 6 0 7 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+      <symbol id="stamp-clover" viewBox="0 0 32 32"><path d="M16 17C4 16 4 25 10 26c4 1 7-3 7-7 2 4 3.5 7 7 9l2-2c-4-2-6-4-7-8 9 5 13-1 10-5-2-4-6-3-9-1 6-7 2-12-3-11-3 0-5 3-4 7-6-5-12-1-11 4 1 5 8 6 14 5z" fill="currentColor"/></symbol>
+      <symbol id="stamp-mill" viewBox="0 0 32 32"><path d="m12 14-4 15h15l-4-15z" fill="currentColor"/><path d="m15 12-9-6 2-4 10 9 6-8 4 3-10 9 8 6-3 4-9-10-7 7-3-3z" fill="currentColor"/><circle cx="16" cy="13" r="2.1" fill="var(--stamp-paper,#fff7df)"/></symbol>
+      <symbol id="stamp-fox" viewBox="0 0 32 32"><path d="M3 3 13 9h6L29 3l-2 16-11 10L5 19z" fill="currentColor"/><path d="m6 16 9 4 1 6 1-6 9-4-4 6-6 6-6-6z" fill="var(--stamp-paper,#fff7df)"/><circle cx="11" cy="15" r="1.3" fill="var(--stamp-paper,#fff7df)"/><circle cx="21" cy="15" r="1.3" fill="var(--stamp-paper,#fff7df)"/></symbol>
+      <symbol id="stamp-apple" viewBox="0 0 32 32"><path d="M16 12c-8-6-14 0-12 7 2 8 6 12 12 9 5 3 10-1 12-9 2-8-5-13-12-7zM17 9c0-5 4-7 9-7-1 4-4 7-9 7z" fill="currentColor"/><path d="M16 12q0-6-4-8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></symbol>
+      <symbol id="stamp-peak" viewBox="0 0 32 32"><path d="M1 27 12 9l5 8 4-13 10 23z" fill="currentColor"/><path d="m18.7 13 2.4-6.6 3.5 7-3-1.6-1.2 2zM9 15l3-4 3 5-3-1.8-1 1.3z" fill="var(--stamp-paper,#fff7df)"/></symbol>
+      <symbol id="stamp-star" viewBox="0 0 32 32"><path d="m16 2 3.9 9 9.8 1.1-7.3 6.7 2 9.8L16 23.3l-8.5 5.3 2-9.8-7.2-6.7 9.8-1.1z" fill="currentColor"/></symbol>
+      <symbol id="engine" viewBox="0 0 74 52">
+        <g stroke="#24483d" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M44 11q-5-3-2-6t8-1q2-6 8-4 5 0 6 4 8-1 8 5-2 5-10 3l-6-3q-2 4-6 3" fill="#ffefd0" stroke="#afa883" stroke-width="1.1"/>
+          <path d="M7 39V19h20v20z" fill="#417e67"/><path d="M4 19v-4h26v4z" fill="#b85d40"/>
+          <path d="M11 23h10v9H11z" fill="#fae6ab"/><path d="M16 23v9" fill="none" stroke-width="1.4"/>
+          <path d="M27 27h25q7 0 7 7v5H27z" fill="#ca7f47"/><path d="M31 28v10m19-10v10" fill="none" stroke="#f8cc79" stroke-width="2.8"/>
+          <path d="M45 27v-8h8v8zm-2-9v-3h12v3z" fill="#36584b"/><path d="M32 26v-4q3-4 6 0v4z" fill="#eaba66"/>
+          <path d="M5 38h54l7 6H5z" fill="#38644f"/><path d="M57 37h4l6 8H56z" fill="#b15d44"/>
+          <g fill="#e5b763"><circle cx="15" cy="43" r="6.6"/><circle cx="32" cy="43" r="6.6"/><circle cx="51" cy="43" r="5.4"/></g>
+          <path d="M15 43h17m15 0h6" fill="none" stroke="#4c5141" stroke-width="2.8"/>
+        </g>
+      </symbol>
+    </defs>
+  </svg>
+
+  <header class="masthead">
+    <div class="mast-inner">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 66 44" aria-hidden="true"><path d="M5 3h56q2 0 2 2v10a7 7 0 0 0 0 14v10q0 2-2 2H5q-2 0-2-2V29a7 7 0 0 0 0-14V5q0-2 2-2z" fill="#f3c76e"/><path d="M12 7h42v30H12" fill="none" stroke="#a27e44" stroke-dasharray="2.3 2.7" stroke-width="1.2"/><g fill="#255045"><path d="M19 18h6v9h4V13h12v15h4l4 4H17v-6h3zm13-1v6h6v-6z"/><path d="M18 16h8v3h-8zm10-5h15v3H28z"/><circle cx="23" cy="33" r="3.5"/><circle cx="38" cy="33" r="3.5"/></g></svg>
+        <span>Ticket Trails</span>
+      </div>
+      <nav class="head-actions" aria-label="Game controls">
+        <a class="header-button arcade-link" id="arcade" href="../index.html"><svg class="ui-icon"><use href="#i-back"/></svg><span>Dad’s Arcade</span></a>
+        <button class="header-button help-button" id="help"><svg class="ui-icon"><use href="#i-help"/></svg><span>How to play</span></button>
+        <button class="header-button sound" id="sound" aria-label="Sound" title="Turn sound off" aria-pressed="true"><svg class="ui-icon"><use href="#i-volume"/></svg><span>Sound on</span></button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="intro" aria-labelledby="stage-title">
+      <div>
+        <p class="stage-label"><svg class="ui-icon"><use href="#i-ticket"/></svg><span id="stage-number">Stage 1 of 6</span></p>
+        <h1 id="stage-title">Meadow Valley</h1>
+        <p class="objective" id="objective">Stamp every city, then ride home to Acorn Hill. Each one-way track works once.</p>
+      </div>
+      <nav class="stage-picker" aria-label="Choose a stage">
+        <span>Choose a stage</span>
+        <div class="stage-line" id="stage-line"></div>
+      </nav>
+    </section>
+
+    <div class="board">
+      <section class="map-card" aria-labelledby="map-title">
+        <div class="map-head">
+          <h2 id="map-title"><svg class="ui-icon"><use href="#i-map"/></svg>Railway map</h2>
+          <span class="track-count" id="track-count"></span>
+        </div>
+        <div class="map-window" id="map-window">
+          <div class="map-scroll" id="map-scroll" tabindex="0" role="region" aria-label="Railway map. Use the Departures buttons to choose a train.">
+            <div class="map-paper">
+              <svg id="map" viewBox="0 0 800 460" xmlns="http://www.w3.org/2000/svg" role="group" aria-labelledby="map-description">
+                <title id="map-description">One-way trains through Meadow Valley</title>
+                <g id="tracks" aria-hidden="true"></g>
+                <g id="stations"></g>
+                <g id="train" pointer-events="none" aria-hidden="true"><use href="#engine" x="-26" y="-45" width="57" height="40"/></g>
+              </svg>
+            </div>
+          </div>
+          <button class="zoom" id="zoom" aria-label="Zoom map" title="Zoom map" aria-pressed="false"><svg class="ui-icon"><use href="#i-plus"/></svg></button>
+        </div>
+        <ul class="legend" aria-label="Map key">
+          <li><svg viewBox="0 0 31 16" aria-hidden="true"><path d="M1 8h29" stroke="#486b58" stroke-width="3"/><circle cx="15" cy="8" r="6" fill="#365b4a"/><path d="m13 5 3.5 3-3.5 3" fill="none" stroke="#fff3d4" stroke-width="1.6"/></svg>One-way</li>
+          <li><svg viewBox="0 0 31 16" aria-hidden="true"><path d="M1 8h29" stroke="#5d7780" stroke-width="2.5" stroke-dasharray="4 3"/><circle cx="15" cy="8" r="5.4" fill="#e7eddf" stroke="#55747c"/><path d="m12.2 8 1.8 1.9 3.2-4.1" fill="none" stroke="#55747c" stroke-width="1.5"/></svg>Used</li>
+          <li><svg viewBox="0 0 31 16" aria-hidden="true"><path d="M1 8h29" stroke="#aa7660" stroke-width="2.4" stroke-dasharray="3 3"/><path d="m11 4 8 8m0-8-8 8" stroke="#a25942" stroke-linecap="round" stroke-width="2.8"/></svg>Closed</li>
+        </ul>
+        <div class="map-tools">
+          <button class="utility" id="undo" disabled><svg class="ui-icon"><use href="#i-undo"/></svg>Undo ride</button>
+          <button class="utility" id="restart"><svg class="ui-icon"><use href="#i-restart"/></svg>Restart</button>
+          <button class="utility hint-button" id="hint"><svg class="ui-icon"><use href="#i-bulb"/></svg>Hint</button>
+        </div>
+      </section>
+
+      <aside class="right-column" aria-label="Train ticket and departures">
+        <section class="ticket" aria-labelledby="ticket-title">
+          <div class="ticket-head"><h2 id="ticket-title">Travel ticket</h2><svg class="ui-icon"><use href="#i-ticket"/></svg></div>
+          <div class="ticket-body">
+            <div class="ticket-readout"><span>City stamps</span><strong id="stamp-count">1 / 4</strong></div>
+            <ul id="stamps" aria-label="City stamp collection"></ul>
+            <dl class="trip-meter">
+              <div><dt>Your route</dt><dd id="trip-miles">0 mi</dd></div>
+              <div><dt>Shortest round trip</dt><dd id="target-miles"></dd></div>
+            </dl>
+          </div>
+        </section>
+
+        <section class="departures" aria-labelledby="depart-title">
+          <div class="departure-heading"><span class="signal" aria-hidden="true"></span><h2 id="depart-title">Departures</h2></div>
+          <p class="from"><svg class="ui-icon"><use href="#i-pin"/></svg><span id="from"></span></p>
+          <div id="choices"></div>
+          <p class="feedback" id="feedback" role="status" aria-live="polite"></p>
+        </section>
+      </aside>
+    </div>
+    <p class="sr-only" aria-live="polite" id="announce"></p>
+    <noscript>Turn on JavaScript in your browser to drive the trains.</noscript>
+  </main>
+  <dialog id="instructions" aria-labelledby="help-title">
+    <div class="dialog-art" aria-hidden="true"><svg viewBox="0 0 74 52"><use href="#engine"/></svg></div>
+    <button class="dialog-close" id="close-help" aria-label="Close instructions"><svg class="ui-icon"><use href="#i-close"/></svg></button>
+    <h2 id="help-title">How to play</h2>
+    <ol class="rules">
+      <li><svg class="ui-icon"><use href="#i-map"/></svg><span><b>Pick your next city.</b> Tap a gold-ringed city on the map or choose a train under Departures. Follow the arrows.</span></li>
+      <li><svg class="ui-icon"><use href="#i-ticket"/></svg><span><b>Fill your ticket.</b> Collect one stamp per city. You can visit a city again on a different track.</span></li>
+      <li><svg class="ui-icon"><use href="#i-undo"/></svg><span><b>Each track works once.</b> A check marks a used track. A cross marks a closed track. Try Undo ride or Hint if you get stuck.</span></li>
+      <li><svg class="ui-icon"><use href="#i-pin"/></svg><span><b>Bring the train home.</b> Return to Acorn Hill with all your stamps to win. Your scorecard compares your miles with the shortest possible round trip.</span></li>
+    </ol>
+    <button class="primary" id="play">All aboard!<svg class="ui-icon"><use href="#i-arrow"/></svg></button>
+  </dialog>
+  <dialog id="result" class="result" aria-labelledby="score-title" aria-describedby="score-note">
+    <div class="arrival-banner" aria-hidden="true">
+      <svg viewBox="0 0 390 88" preserveAspectRatio="xMidYMid slice">
+        <rect width="390" height="88" fill="#eed28d"/>
+        <circle cx="305" cy="27" r="13" fill="#fff0b7"/>
+        <path d="M0 56Q54 28 102 53t98-4q63-26 113 0t77-2v41H0z" fill="#b3c598"/>
+        <path d="M0 68q60-21 117-2t124-6q58-20 149 8v20H0z" fill="#87a78a"/>
+        <path d="M0 76h390m-390 5h390" fill="none" stroke="#516c53" stroke-width="2"/>
+        <path d="M0 79h390" stroke="#516c53" stroke-width="9" stroke-dasharray="2 8"/>
+        <use href="#engine" x="146" y="3" width="104" height="74"/>
+        <g fill="#fff3cd"><path d="m93 22 2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><path d="m269 32 1.7 5 5.3 2-5.3 1.5-1.7 5-2-5-5-1.5 5-2z"/></g>
+      </svg>
+    </div>
+    <button class="dialog-close" id="close-result" aria-label="View route map" title="View route map"><svg class="ui-icon"><use href="#i-close"/></svg></button>
+    <div class="result-body">
+      <p class="result-stage" id="score-stage"></p>
+      <h2 id="score-title">Back at Acorn Hill!</h2>
+      <dl class="score-grid">
+        <div><dt>Your route</dt><dd id="score-miles"></dd></div>
+        <div><dt>Shortest possible</dt><dd id="score-minimum"></dd></div>
+      </dl>
+      <p class="score-note" id="score-note"></p>
+      <p class="score-best"><span>Your best on this stage</span><strong id="score-best"></strong></p>
+      <div class="result-actions">
+        <button class="primary" id="next" autofocus><span>Next stage</span><svg class="ui-icon"><use href="#i-arrow"/></svg></button>
+        <button class="utility" id="replay"><svg class="ui-icon"><use href="#i-restart"/></svg>Replay this stage</button>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>

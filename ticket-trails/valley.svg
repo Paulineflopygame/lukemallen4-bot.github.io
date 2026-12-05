@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="460" viewBox="0 0 800 460">
+  <title>Illustrated map of Meadow Valley</title>
+  <defs>
+    <pattern id="grid" width="46" height="46" patternUnits="userSpaceOnUse"><path d="M46 0H0V46" fill="none" stroke="#688470" stroke-width=".8" opacity=".14"/></pattern>
+    <pattern id="furrows" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><path d="M1 0v8" stroke="#bd9b53" stroke-width="2" opacity=".65"/></pattern>
+    <pattern id="young-crops" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><path d="M1 0v9" stroke="#93a96b" stroke-width="2" opacity=".7"/></pattern>
+    <pattern id="water" width="31" height="23" patternUnits="userSpaceOnUse"><path d="M5 11q3 2 6 0m3 0h3m8 10h4" fill="none" stroke="#f0f3db" stroke-width="1.5" stroke-linecap="round" opacity=".67"/></pattern>
+    <pattern id="specks" width="71" height="63" patternUnits="userSpaceOnUse"><g fill="#77805a" opacity=".22"><circle cx="7" cy="12" r="1"/><circle cx="37" cy="31" r=".7"/><circle cx="57" cy="51" r="1.1"/><path d="m22 52 3-1 .4 1.1z"/></g></pattern>
+    <g id="fir">
+      <ellipse cx="2" cy="0" rx="8.5" ry="2.3" fill="#78955d" opacity=".27"/>
+      <path d="M0-12v13" stroke="#6b6743" stroke-width="2.5"/>
+      <path d="m0-31-7 12h3l-6 10h4l-6 8q12 4 24 0l-6-8h4l-6-10h3z" fill="#64916b" stroke="#547c5a" stroke-linejoin="round" stroke-width="1"/>
+      <path d="M0-29v28q6 1 11-1L5-10h4L3-20h3z" fill="#507e61"/><path d="m-4-10 3 .6m-2-8 2 .3" fill="none" stroke="#a2b289" stroke-linecap="round"/>
+    </g>
+    <g id="oak">
+      <ellipse cx="2" cy="1" rx="9" ry="2.5" fill="#7e925d" opacity=".28"/>
+      <path d="M0 1v-13" stroke="#756548" stroke-width="2.6"/>
+      <path d="M-1-8c-11 0-13-8-8-12-2-7 5-12 10-9 7-5 13 1 11 7 6 5 1 14-7 13z" fill="#95ad6e" stroke="#799462" stroke-width="1.2"/>
+      <path d="M-7-19q2-6 6-5m0 11q4 .7 7-3" fill="none" stroke="#bcc794" stroke-linecap="round" stroke-width="1.8"/>
+    </g>
+    <g id="grove"><use href="#fir" transform="translate(-13 -4) scale(.8)"/><use href="#fir" transform="translate(6 -7) scale(.96)"/><use href="#fir" transform="translate(22 2) scale(.71)"/><use href="#fir" transform="translate(-4 7) scale(1.05)"/></g>
+    <g id="woods"><use href="#grove" transform="translate(-26 -2) scale(.79)"/><use href="#grove" transform="translate(5 -12) scale(.82)"/><use href="#grove" transform="translate(27 4) scale(.9)"/><use href="#grove" transform="translate(-3 10) scale(.97)"/></g>
+    <g id="broadleaf"><use href="#oak" transform="translate(-12 -1) scale(.8)"/><use href="#oak" transform="translate(4 -4)"/><use href="#oak" transform="translate(15 4) scale(.72)"/></g>
+    <g id="mountain"><path d="m-34 0 16-21 7 3L6-46q2-4 4 0L42 0Z" fill="#a9b79b" stroke="#869986" stroke-width="1.4" stroke-linejoin="round"/><path d="m8-47 1 20-7 5 9 2-7 11 15-6L35 0h7z" fill="#829a88"/><path d="m-3-31 9-15q2-4 4 0l10 15-8-3-3 5-4-6z" fill="#f3edd6"/><path d="m-21-5 7-9m4 8 4-6m23 7 5 3" fill="none" stroke="#718a77" stroke-linecap="round"/></g>
+    <g id="tuft" fill="none" stroke="#8da778" stroke-width="1.15" stroke-linecap="round"><path d="m-4-2 2 2 1-4m3 3 2-2"/></g>
+    <g id="flowers"><use href="#tuft"/><path d="m2 0 2-8m3 8 3-5" fill="none" stroke="#859a64" stroke-width="1"/><g fill="#c5864d"><circle cx="4" cy="-8" r="2"/><circle cx="10" cy="-5" r="1.5"/></g></g>
+    <g id="cottage" stroke-linejoin="round">
+      <ellipse cx="3" cy="2" rx="17" ry="3" fill="#809369" opacity=".28"/>
+      <path d="M-11-12 1-20l13 7v14l-25-1z" fill="#f0d7a2" stroke="#857354" stroke-width="1.1"/>
+      <path d="m1-19 13 6v14L1-2z" fill="#ddbb83"/>
+      <path d="m-16-11 14-14 17 2 6 12-18-1-6-8-9 10z" fill="#b46d50" stroke="#875e49" stroke-width="1.2"/>
+      <path d="m1-23 5 9 13 1" fill="none" stroke="#d7956b" stroke-width="1.2"/>
+      <path d="M-8 0v-7h4v7m9-10 4 1v4L5-6z" fill="#617b6d"/>
+    </g>
+    <g id="barn"><use href="#cottage" transform="scale(1.28)"/><path d="M-15-13v13l14 1v-18l-7-5z" fill="#b67450" stroke="#82644b"/><path d="M-12 0v-8h7v8m-7-8 7 7m-7 0 7-7" fill="none" stroke="#f3d9a1" stroke-width="1.2"/></g>
+    <g id="sail"><path d="M-12 0h23l-5 4H-7z" fill="#7f785a"/><path d="M1-21V0" stroke="#7b785b" stroke-width="1.3"/><path d="M-1-19-10-2h10z" fill="#f7eed0"/><path d="m3-15 7 12H3z" fill="#c57a5a"/><path d="M-9 7h15m-4 3h7" fill="none" stroke="#78a8a2" stroke-width="1.2" stroke-linecap="round"/></g>
+    <g id="sheep" stroke="#97997c" stroke-width="1"><path d="M-3-1v3m5-3v3"/><path d="M-6-3q-2-3 1-4 1-3 4-2 4-1 5 2 3 5-2 5h-6z" fill="#fbf4d9"/><circle cx="5" cy="-6" r="2" fill="#747e69"/></g>
+    <path id="river" d="M486-24c-9 46 79 41 82 75 4 39-77 52-84 91-8 41 49 37 67 52 28 24-1 49 32 75 33 25 86 7 94 46 11 46-50 73-43 108 3 17 25 33 68 55"/>
+  </defs>
+
+  <path fill="#e1e6c6" d="M0 0h800v460H0z"/>
+  <g fill="#d0dfb8">
+    <path d="M0 0h339c-37 12-69 25-74 44-7 29-34 32-76 39-53 8-54 42-113 45-36 3-50-8-76 12z"/>
+    <path d="M0 232c42-30 70-12 83 21 19 43 63 17 92 42 39 34 85 12 104 56 24 58-46 97-71 109H0z"/>
+    <path d="M284 239c24-35 60-47 112-35 49 12 60 59 119 74 75 19 70 88 23 104-31 10-79 4-119-20-62-38-117-13-146-50-16-20-3-51 11-73z"/>
+    <path d="M535 0h265v97c-62 7-79-20-126-15-37 4-70 23-111 1-20-13-40-40-28-83z"/>
+    <path d="M598 361c43-34 75-38 117-30 56 10 69 5 85-3v132H552c5-38 13-65 46-99z"/>
+  </g>
+  <g fill="none" stroke="#b8caaa" stroke-width="1.2" opacity=".72">
+    <path d="M-17 127c54-21 84 11 140-13s41-42 104-53c56-11 50-36 89-47M-20 119c51-18 83 12 137-13s43-42 106-53c53-10 53-37 81-46M-13 110c51-16 79 12 127-13s48-43 101-52M-15 100c54-12 78 11 122-13"/>
+    <path d="M292 263c20-48 83-55 125-24m-134 34c28-63 95-72 141-36m-136 48c31-64 91-82 149-37"/>
+    <path d="M539 458c3-45 41-81 83-99m-72 105c6-40 39-79 77-95m-65 104c10-46 38-79 73-95"/>
+  </g>
+  <g stroke-linejoin="round">
+    <g fill="#e5d6a5" stroke="#c6bd8b" stroke-width="1.2"><path d="m12 326 38-17 34 30-45 18z"/><path d="m250 388 49-18 26 18-51 21z"/><path d="m316 414 46-15 34 30-46 16z"/><path d="m681 118 46-17 29 18-45 17z"/></g>
+    <g fill="url(#furrows)"><path d="m12 326 38-17 34 30-45 18z"/><path d="m250 388 49-18 26 18-51 21z"/><path d="m316 414 46-15 34 30-46 16z"/><path d="m681 118 46-17 29 18-45 17z"/></g>
+    <g fill="#c2d2a0" stroke="#afbd8c" stroke-width="1.2"><path d="m43 361 45-18 22 17-44 22z"/><path d="m281 414 48-21 17 13-48 20z"/><path d="m710 140 51-19 15 13-47 20z"/><path d="m344 447 52-15 22 16-42 18z"/></g>
+    <g fill="url(#young-crops)"><path d="m43 361 45-18 22 17-44 22z"/><path d="m281 414 48-21 17 13-48 20z"/><path d="m710 140 51-19 15 13-47 20z"/><path d="m344 447 52-15 22 16-42 18z"/></g>
+  </g>
+  <path d="M800 169c-31-6-42 10-61 24-23 17-48 15-54 36-8 26 36 30 55 42 16 11 19 25 60 24z" fill="#a8cfca" stroke="#91bab0" stroke-width="3"/>
+  <path d="M800 169c-31-6-42 10-61 24-23 17-48 15-54 36-8 26 36 30 55 42 16 11 19 25 60 24z" fill="url(#water)"/>
+  <use href="#river" fill="none" stroke="#b3c5a3" stroke-width="26"/><use href="#river" fill="none" stroke="#a2c9c3" stroke-width="20"/>
+  <use href="#river" fill="none" stroke="#c9e0cf" stroke-width="1.5" stroke-dasharray="17 11 5 19"/>
+  <path d="M0 0h800v460H0z" fill="url(#grid)"/><path d="M0 0h800v460H0z" fill="url(#specks)"/>
+  <g>
+    <use href="#mountain" transform="translate(13 64) scale(.88)"/><use href="#mountain" transform="translate(66 53) scale(.91)"/><use href="#mountain" transform="translate(106 40) scale(.62)"/><use href="#mountain" transform="translate(34 72) scale(.68)"/>
+    <use href="#mountain" transform="translate(676 42) scale(.68)"/><use href="#mountain" transform="translate(715 45) scale(.91)"/><use href="#mountain" transform="translate(751 50) scale(.6)"/>
+    <use href="#woods" transform="translate(45 157) scale(.92)"/><use href="#grove" transform="translate(19 190) scale(.69)"/>
+    <use href="#grove" transform="translate(172 34) scale(.71)"/><use href="#woods" transform="translate(246 75) scale(.6)"/>
+    <use href="#woods" transform="translate(407 112) scale(.62)"/><use href="#grove" transform="translate(445 130) scale(.6)"/>
+    <use href="#woods" transform="translate(620 54) scale(.72)"/><use href="#grove" transform="translate(736 79) scale(.8)"/>
+    <use href="#broadleaf" transform="translate(210 196) scale(.68)"/><use href="#oak" transform="translate(234 205) scale(.55)"/>
+    <use href="#grove" transform="translate(293 260) scale(.72)"/><use href="#woods" transform="translate(250 283) scale(.79)"/>
+    <use href="#broadleaf" transform="translate(466 250) scale(.8)"/>
+    <use href="#woods" transform="translate(772 331) scale(.83)"/><use href="#grove" transform="translate(727 345) scale(.72)"/>
+    <use href="#broadleaf" transform="translate(75 416) scale(.74)"/><use href="#grove" transform="translate(33 439) scale(.67)"/>
+    <use href="#woods" transform="translate(521 443) scale(.77)"/><use href="#grove" transform="translate(563 432) scale(.69)"/>
+  </g>
+  <g>
+    <use href="#barn" transform="translate(44 303) scale(.85)"/><use href="#cottage" transform="translate(69 308) scale(.58)"/>
+    <use href="#barn" transform="translate(337 387) scale(.75)"/><use href="#cottage" transform="translate(690 100) scale(.63)"/>
+    <use href="#sail" transform="translate(753 241) scale(.84)"/>
+    <g transform="translate(694 223) rotate(13)" fill="none" stroke="#a88e66" stroke-linecap="round"><path d="M-9-2h24m-24 6h24" stroke-width="2"/><path d="M-6-4v10m4-10v10m4-10v10m4-10v10m4-10v10" stroke-width="2.3"/></g>
+    <g transform="translate(291 329)" fill="none" stroke="#af9672" stroke-linecap="round"><path d="M0-3 24 2 33-1m-33 2 24 5 9-3M1-7v10m12-7v10m11-7v10m9-13v10" stroke-width="1.5"/></g>
+    <use href="#sheep" transform="translate(297 315) scale(.79)"/><use href="#sheep" transform="translate(313 319) scale(.62)"/>
+    <use href="#flowers" transform="translate(187 293)"/><use href="#flowers" transform="translate(198 299) scale(.7)"/><use href="#flowers" transform="translate(379 61)"/><use href="#flowers" transform="translate(600 309)"/><use href="#flowers" transform="translate(76 255)"/>
+    <g opacity=".8"><use href="#tuft" x="85" y="188"/><use href="#tuft" x="103" y="197"/><use href="#tuft" x="285" y="26"/><use href="#tuft" x="302" y="33"/><use href="#tuft" x="392" y="161"/><use href="#tuft" x="411" y="174"/><use href="#tuft" x="580" y="348"/><use href="#tuft" x="568" y="361"/><use href="#tuft" x="185" y="333"/><use href="#tuft" x="202" y="341"/><use href="#tuft" x="705" y="299"/><use href="#tuft" x="243" y="454"/></g>
+  </g>
+  <g fill="#5c795f" opacity=".82" font-family="Georgia,serif" text-anchor="middle" font-style="italic">
+    <text x="66" y="88" font-size="12" transform="rotate(-8 66 88)">Pine Ridge</text>
+    <text x="588" y="395" font-size="13" fill="#538686" transform="rotate(-12 588 395)">Willow River</text>
+  </g>
+  <g transform="translate(752 415)" fill="none" stroke="#577061" stroke-linejoin="round">
+    <circle r="16" stroke-width=".8"/><circle r="13" stroke-width=".65" stroke-dasharray="1 4"/>
+    <path d="M0-22 4-4 0 0-4-4zM22 0 4 4 0 0 4-4zM0 22-4 4 0 0 4 4zM-22 0-4-4 0 0-4 4z" fill="#6c8271" stroke-width=".7"/>
+    <path d="M0-22V0l4-4zM22 0H0l4 4zM0 22V0l-4 4zM-22 0H0l-4-4z" fill="#f3ebca" stroke-width=".5"/>
+    <text x="0" y="-26" fill="#506859" stroke="none" text-anchor="middle" font-family="Georgia,serif" font-size="11" font-weight="bold">N</text>
+  </g>
+</svg>
