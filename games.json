@@ -118,5 +118,22 @@
     "titleColor": "#39d353",
     "titleFont": "Chakra Petch",
     "button": "#f2a900"
+  },
+      "titleColor": "#39d353",
+    "titleFont": "Chakra Petch",
+    "button": "#f2a900"
+  },
+  {
+    "id": "ticket-trails",
+    "title": "Ticket Trails",
+    "href": "/ticket-trails/",
+    "art": "art/ticket-trails.svg",
+    "blurb": "Stamp every city and bring your one-way train home to Acorn Hill. How short can you make your round trip?",
+    "bg": "#f6e5ad",
+    "ink": "#264638",
+    "titleColor": "#28513e",
+    "titleFont": "Nunito",
+    "button": "#2d5947"
   }
+]
 ]
